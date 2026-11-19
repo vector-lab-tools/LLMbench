@@ -22,6 +22,10 @@
 **Licence:** GPL-3.0-or-later
 **Site:** <https://vector-lab-tools.github.io/LLMbench/> · **App:** <https://llm-bench-mu.vercel.app> · **Setup help:** [FAQ](https://vector-lab-tools.github.io/LLMbench/#faq)
 
+![LLMbench in use: a prompt is sent to two runs of Llama 3.3 70B, the answers arrive as token-probability heatmaps, and the inspector steps through each token's candidate distribution.](docs/screenshots/llmbench-demo.gif)
+
+*A real run: one prompt to two runs of Llama 3.3 70B, both answers shown as token-probability heatmaps, the inspector stepping through each token's candidate distribution and the points where the runs diverge. The wait for the model is cut. [Higher-resolution MP4](docs/screenshots/llmbench-demo.mp4).*
+
 
 
 LLMbench is a web-based research tool that enables scholars and researchers to subject AI-generated text to the kind of sustained hermeneutic scrutiny that has long been applied to literary, philosophical, and computational texts. It sends prompts to one or two LLMs, displays their responses in annotatable panels, and provides six analytical modes for empirically investigating model behaviour: dual-panel comparison, stochastic variation, prompt sensitivity, temperature gradients, token probabilities, and cross-model divergence.
