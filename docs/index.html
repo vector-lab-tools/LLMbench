@@ -87,7 +87,7 @@
   /* Hero */
   .hero { border-bottom: 1px solid var(--rule); }
   .hero .wrap { padding-block: 72px 60px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
-  .eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 14px; }
+  .eyebrow { font-size: 15px; color: var(--muted); margin: 0 0 14px; }
   h1 { font-family: var(--display); font-weight: 600; font-size: clamp(52px, 9vw, 92px); line-height: .96; margin: 0 0 18px; letter-spacing: -.01em; }
   h1 em { font-style: italic; color: var(--accent); }
   .lede { font-size: 20px; color: var(--ink); margin: 0 0 12px; max-width: 34ch; }
@@ -104,8 +104,7 @@
   .band-key { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 5px; text-transform: uppercase; letter-spacing: .08em; }
 
   /* Sections */
-  section { padding-block: 60px; border-bottom: 1px solid var(--rule); }
-  .num { font-family: var(--mono); font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 10px; }
+  section { scroll-margin-top: 36px; padding-block: 60px; border-bottom: 1px solid var(--rule); }
   h2 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 5vw, 42px); line-height: 1.08; margin: 0 0 22px; max-width: 24ch; text-wrap: balance; }
   h3 { font-family: var(--display); font-weight: 600; font-size: 25px; margin: 0 0 6px; }
   .prose p { max-width: 68ch; }
@@ -117,7 +116,7 @@
   .mode:first-of-type { border-top: none; }
   .mode.flip { grid-template-columns: 1.1fr 1fr; }
   .mode.flip .mode-copy { order: 2; }
-  .mode-copy .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .mode-copy .tag { font-size: 15px; color: var(--muted); }
   .mode-copy p { color: var(--muted); font-size: 16.5px; max-width: 46ch; margin: 8px 0 0; }
   figure { margin: 0; }
   figure a { display: block; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
@@ -127,8 +126,8 @@
 
   /* Worked example */
   .worked { display: grid; grid-template-columns: 1.1fr .9fr; gap: 34px; align-items: center; }
-  .readout { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px 22px; box-shadow: var(--shadow); }
-  .readout h4 { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+  .readout { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px 22px; }
+  .readout h4 { font-weight: 400; font-size: 15px; color: var(--muted); margin: 0 0 12px; }
   .tok { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; font-family: var(--mono); font-size: 14px; }
   .bar { height: 10px; border-radius: 99px; background: var(--surface-alt); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #ef8a3c, var(--accent)); }
@@ -138,22 +137,23 @@
   /* Setup / providers */
   .providers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 8px; }
   @media (max-width: 720px) { .providers { grid-template-columns: 1fr; } }
-  .prov { background: var(--surface); border: 1px solid var(--rule); border-radius: 11px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .prov { background: var(--surface); border: 1px solid var(--rule); border-radius: 11px; padding: 16px 18px; }
   .prov h4 { margin: 0 0 4px; font-family: var(--display); font-size: 21px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .pill { font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--rule); color: var(--muted); text-transform: uppercase; }
+  .pill { font-family: var(--serif); font-weight: 400; font-size: 14px; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--rule); color: var(--muted); }
   .pill.yes { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--rule)); }
   .pill.no { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); }
   .prov p { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
   .prov .key { font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: var(--surface-alt); border-radius: 6px; padding: 1px 6px; }
   .prov a { font-size: 14px; }
-  .note { border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 22px 0 0; box-shadow: var(--shadow); }
+  .note { border: 1px solid var(--rule); background: var(--surface); border-radius: 10px; padding: 14px 18px; margin: 22px 0 0; }
   .note strong { color: var(--accent-text); }
   pre { background: var(--ink); color: #f3f1e8; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; margin: 14px 0 0; }
   :root[data-theme="dark"] pre, :root:not([data-theme="light"]) pre { background: #060509; }
   @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) pre { background: #1b1720; } }
   ol.steps { padding-left: 0; list-style: none; counter-reset: s; margin: 10px 0 0; }
-  ol.steps > li { counter-increment: s; position: relative; padding-left: 42px; margin-bottom: 16px; max-width: 70ch; }
-  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font-family: var(--mono); font-size: 14px; display: grid; place-items: center; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 14px 0 14px 34px; max-width: 70ch; }
+  ol.steps > li + li { border-top: 1px solid var(--rule); }
+  ol.steps > li::before { content: counter(s) "."; position: absolute; left: 0; top: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   footer.site { padding-block: 40px 56px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: space-between; align-items: center; }
@@ -190,11 +190,11 @@
   .cases { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 28px; margin-top: 10px; }
   @media (max-width: 760px) { .cases { grid-template-columns: 1fr; } }
   .case figure img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; width: 100%; }
-  .case .tag { font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-text); margin: 14px 0 3px; }
+  .case .tag { font-size: 15px; color: var(--muted); margin: 14px 0 3px; }
   .case h3 { font-size: 22px; margin: 0 0 7px; }
   .case p { color: var(--muted); font-size: 16px; margin: 0; max-width: 54ch; }
   .case .prompt { margin-top: 11px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); border-left: 2px solid var(--rule); padding-left: 11px; line-height: 1.5; }
-  .case .prompt span { color: var(--accent-text); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; display: block; margin-bottom: 2px; }
+  .case .prompt span { font-family: var(--serif); font-size: 14px; display: block; margin-bottom: 2px; }
 
   @media (max-width: 820px) {
     .hero .wrap { grid-template-columns: 1fr; gap: 32px; padding-block: 48px 40px; }
@@ -254,8 +254,7 @@
 
   <section id="example">
     <div class="wrap">
-      <p class="num">01 · Worked example</p>
-      <h2>Two models part at the first word.</h2>
+      <h2>Worked example: two models part at the first word</h2>
       <p class="lead-in">Two open-weight models were given the same prompt to open an essay on Calvino's <em>Cybernetics and Ghosts</em>. Opening the token probabilities on the very first token shows them separating before either has written a word of its own.</p>
       <div class="worked">
         <div class="prose">
@@ -289,8 +288,7 @@
 
   <section id="about">
     <div class="wrap">
-      <p class="num">02 · About</p>
-      <h2>Machine-generated text repays close reading.</h2>
+      <h2>LLMbench: reading generated text</h2>
       <div class="prose">
         <p>LLMbench is a browser-based workbench for the comparative close reading of large language model outputs. It sends one prompt to two models at once, renders their replies side by side, and lets you annotate each panel and link annotations across them, so a difference between two models becomes a recorded reading rather than a passing impression.</p>
         <p>What sets it apart from a side-by-side viewer is that it reads beneath the text, to the probabilities from which each word was drawn. For every token a model returns its log-probability, the weight it gave the token it produced and the weights it gave the alternatives it set aside. LLMbench shades each token by that weight, so the points of confidence and the points of near-choice can be read on the surface of the page, and any position opens a deep dive reporting the full candidate distribution and the perplexity there.</p>
@@ -302,8 +300,7 @@
 
   <section id="modes">
     <div class="wrap">
-      <p class="num">03 · Modes</p>
-      <h2>Three tiers: Compare, Analyse, Investigate.</h2>
+      <h2>Modes: Compare, Analyse, Investigate</h2>
       <p class="lead-in">Each image links to a full-resolution screenshot. The views below use one prompt on Calvino's <em>Cybernetics and Ghosts</em> with two open-weight models.</p>
 
       <div class="mode">
@@ -357,8 +354,7 @@
 
   <section id="cases">
     <div class="wrap">
-      <p class="num">04 · Case studies</p>
-      <h2>Six fields, six readings.</h2>
+      <h2>Case studies from six fields</h2>
       <p class="lead-in">One prompt from each of six disciplines, run on an open-weight model (Llama 3.3 70B, with Qwen 2.5 72B alongside for the two cross-model comparisons). One pattern runs across them. The first-token perplexity, how spread the model's options are before it writes a word, sorts the disciplines into a spectrum: the causes of the French Revolution leave it almost deterministic, a modernist short story leaves it genuinely divergent. The same instrument reads one genre as reflex and another as real sampling. Each capture links to full resolution.</p>
       <div class="cs-spine">
         <div class="bar"></div>
@@ -406,14 +402,14 @@
         </div>
         <div class="case">
           <figure><a href="screenshots/case-studies/cs-media.png"><img src="screenshots/case-studies/web/cs-media.webp" alt="Word-level diff of two definitions of content moderation, shared words plain, unique words coloured per panel." width="1600" height="1000" loading="lazy"></a></figure>
-          <p class="tag">Media &amp; Communications · word-level diff</p>
+          <p class="tag">Media and communications · word-level diff</p>
           <h3>Same mechanics, different values</h3>
           <p>Llama and Qwen agree on what content moderation is, sharing 39 per cent of their words, but Llama adds a layer of value language, inclusivity, diversity, free speech, that Qwen leaves out and stays procedural. The diff isolates exactly the editorialising each model brings to a shared definition.</p>
           <p class="prompt"><span>Prompt</span>"Write a short paragraph explaining what content moderation on social media is and why it matters."</p>
         </div>
         <div class="case">
           <figure><a href="screenshots/case-studies/cs-journalism.png"><img src="screenshots/case-studies/web/cs-journalism.webp" alt="Register view of a news lede with metadiscourse categories counted and highlighted, hedges dominating the balance." width="1600" height="1000" loading="lazy"></a></figure>
-          <p class="tag">Journalism · register / tone view</p>
+          <p class="tag">Journalism · tone view</p>
           <h3>Objectivity as hedging</h3>
           <p>Asked for a neutral news lede on a tuition-fee rise, the model performs objectivity through hedging: half of its flagged register is modal hedges, "could see", "could deter", "could have long-term consequences", set beside attributed balance. The tone view counts the register rather than taking the neutrality at face value.</p>
           <p class="prompt"><span>Prompt</span>"Write the lede and first paragraph of a news report on a proposed rise in university tuition fees."</p>
@@ -424,8 +420,7 @@
 
   <section id="setup">
     <div class="wrap">
-      <p class="num">05 · Setup</p>
-      <h2>Getting the API keys working.</h2>
+      <h2>Setup: getting the API keys working</h2>
       <p class="lead-in">Keys go in the Settings panel (the gear icon), not in a file. They are stored only in your browser, with no account and no database behind them. For a hosted provider the key is sent with each request through a serverless function that forwards it to the provider and keeps no copy; a local Ollama needs no key at all and nothing leaves your machine. You need a key for at least one provider, or a local Ollama. For the Probs view and the Sampling and Grammar probes, the provider also has to return token probabilities, which not all of them do.</p>
 
       <div class="providers">
@@ -441,12 +436,12 @@
         </div>
 
         <div class="prov">
-          <h4>OpenRouter <span class="pill yes">logprobs*</span></h4>
+          <h4>OpenRouter <span class="pill yes">logprobs on some routes</span></h4>
           <p>Key at <a href="https://openrouter.ai/keys">openrouter.ai/keys</a>, begins <span class="key">sk-or-</span>. Many models through one key; logprobs come back only on the <span class="key">openai/*</span> routes, which proxy to OpenAI. <b>Blocker:</b> add account credit before calling paid models.</p>
         </div>
 
         <div class="prov">
-          <h4>Hugging Face <span class="pill yes">logprobs*</span></h4>
+          <h4>Hugging Face <span class="pill yes">logprobs on some models</span></h4>
           <p>Token at <a href="https://huggingface.co/settings/tokens">huggingface.co/settings/tokens</a>, begins <span class="key">hf_</span>. The router sends your request to a third-party backend whose logprobs support varies by model and shifts over time; <span class="key">meta-llama/Llama-3.3-70B-Instruct</span> currently returns full logprobs with the candidate distribution. <b>Blocker:</b> the token needs inference permission (a fine-grained token with "Make calls to Inference Providers" enabled, or a classic read token), and the account needs pre-paid credits or an HF PRO subscription.</p>
         </div>
 
@@ -456,7 +451,7 @@
         </div>
 
         <div class="prov">
-          <h4>OpenAI-compatible <span class="pill yes">logprobs†</span></h4>
+          <h4>OpenAI-compatible <span class="pill yes">logprobs depend on the endpoint</span></h4>
           <p>For a self-hosted or institutional endpoint, such as a university gateway. Give the provider a Base URL ending at <span class="key">/v1</span> and its key. Logprobs work if that endpoint returns them.</p>
         </div>
 
@@ -510,8 +505,7 @@ npm run dev     # then open http://localhost:3000</pre>
 
   <section id="faq">
     <div class="wrap">
-      <p class="num">06 · FAQ</p>
-      <h2>Questions that come up.</h2>
+      <h2>FAQ</h2>
       <div class="faq">
         <details>
           <summary>Where do my API keys go?</summary>
