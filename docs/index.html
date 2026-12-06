@@ -10,18 +10,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-  /* LLMbench: Vector Lab family style (cream paper, serif), burgundy accent. Light default; dark via prefers-color-scheme or html[data-theme="dark"]. */
+  /* LLMbench: Vector Lab family style (white, serif), burgundy accent. Light default; dark via prefers-color-scheme or html[data-theme="dark"]. */
   :root {
-    --bg: #f6f2e9;
-    --surface: #fffdf8;
-    --surface-alt: #efe7d8;
-    --ink: #141518;
-    --muted: #5b5d66;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-alt: #f5f6f8;
+    --ink: #181818;
+    --muted: #5a5d68;
     --accent: #9a2d2d;
     --accent-hover: #7a2222;
-    --accent-text: #8a2727;   /* darkened for small type on cream */
+    --accent-text: #8a2727;   /* darkened for small type */
     --on-accent: #fff;
-    --rule: #e2d9c8;
+    --rule: #e2e4ea;
     --ok: #2f6b4f;
     --shadow: 0 1px 2px rgba(20,21,24,.04), 0 8px 28px rgba(20,21,24,.06);
     --serif: "Source Serif 4", Georgia, "Iowan Old Style", serif;
@@ -147,9 +147,9 @@
   .prov a { font-size: 14px; }
   .note { border: 1px solid var(--rule); background: var(--surface); border-radius: 10px; padding: 14px 18px; margin: 22px 0 0; }
   .note strong { color: var(--accent-text); }
-  pre { background: var(--ink); color: #f3f1e8; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; margin: 14px 0 0; }
-  :root[data-theme="dark"] pre, :root:not([data-theme="light"]) pre { background: #060509; }
-  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) pre { background: #1b1720; } }
+  pre { background: var(--ink); color: #f5f6f8; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; margin: 14px 0 0; }
+  :root[data-theme="dark"] pre, :root:not([data-theme="light"]) pre { background: #060509; color: #f3f1e8; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) pre { background: #1b1720; color: #f5f6f8; } }
   ol.steps { padding-left: 0; list-style: none; counter-reset: s; margin: 10px 0 0; }
   ol.steps > li { counter-increment: s; position: relative; padding: 14px 0 14px 34px; max-width: 70ch; }
   ol.steps > li + li { border-top: 1px solid var(--rule); }
