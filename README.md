@@ -17,7 +17,7 @@
 
 **Author:** David M. Berry
 **Institution:** University of Sussex
-**Version:** 2.2.29
+**Version:** 2.2.30
 **Date:** 29 October 2026
 **Licence:** GPL-3.0-or-later
 **Site:** <https://vector-lab-tools.github.io/LLMbench/> · **App:** <https://llm-bench-mu.vercel.app> · **Setup help:** [FAQ](https://vector-lab-tools.github.io/LLMbench/#faq)
@@ -130,7 +130,7 @@ LLMbench uses two kinds of signal from a language model, and it helps to underst
 
 A **chat model** (GPT-4o, Claude, Gemini, Llama) takes text in and produces text out. You give it a prompt, it generates a response. The output is language. Every LLMbench mode uses chat models as its basic instrument, sending a prompt to one or two providers in parallel and displaying the responses side by side.
 
-A **token probability** is a number attached to a single word or subword in a response. When a chat model generates the next token in its output, it produces a probability distribution over every possible next token, then samples from that distribution. The **logprob** is the logarithm of the chosen token's probability, and it tells you how confident the model was at that step. Low confidence is not a defect, it is a place where the model was balancing alternatives. Token probability data is only available from some providers (Google Gemini 2.0, OpenAI, Hugging Face via Fireworks or Together) and only for specific models.
+A **token probability** is a number attached to a single word or subword in a response. When a chat model generates the next token in its output, it produces a probability distribution over every possible next token, then samples from that distribution. The **logprob** is the logarithm of the chosen token's probability, and it tells you how confident the model was at that step. Low confidence is not a defect, it is a place where the model was balancing alternatives. Token probability data is only available from some providers (Google Gemini 2.0, OpenAI, Hugging Face on some backends) and only for specific models.
 
 This matters for LLMbench because the tool offers two complementary reading surfaces. The text of a response is a hermeneutic object, readable as prose. The token probabilities are a geometric object, revealing where the model hesitated, branched, or converged. The Probs view in Compare mode and the standalone Token Probabilities mode are the two places these probabilities become visible: as heatmaps, entropy curves, pixel maps, and 3D skylines. A token-probability reading never replaces the close reading of the prose; it supplements it, showing where the surface calm hides underlying uncertainty.
 
@@ -138,11 +138,13 @@ This matters for LLMbench because the tool offers two complementary reading surf
 
 LLMbench treats token probabilities as a **central** data layer rather than a click-to-fetch overlay. Two design decisions follow from this:
 
-- **Auto-fetch by default.** When at least one active slot supports logprobs, LLMbench fetches the token probability data alongside the main generation on every submit. Toggling the **Probs** button is then a pure visual op — no extra API call, no waiting. A small indicator dot on the button shows the cache state (green = ready, amber pulse = fetching, none = not yet fetched). The behaviour is controlled by an app-wide **Auto-fetch logprobs** setting in the Settings header, on by default; power users can switch it off to revert to on-demand fetching.
+- **One generation, text and probabilities together (v2.2.30+).** LLMbench asks for the token probabilities in the same call as the text, for hosted providers as well as Ollama. At any temperature above 0 a second call would return a different text, so the Probs view never makes one. The tokens are checked against the text, and if they do not spell it out they are not shown. A green dot on the **Probs** button means the probabilities for the text on screen are ready. With **Auto-fetch logprobs** switched off in Settings, hosted providers generate the text without them.
 
-- **Slot-snapshot consistency.** The slot configuration used for a generation is snapshotted at submit time (`executedSlots`). All downstream views — the auto-fetch effect, the manual `Probs` button, the per-panel capability indicator, the retry button — read from this snapshot. So if you generate with Qwen, switch to GPT-4o in Settings, and then press **Probs**, the probability distribution is fetched against Qwen (the model that produced the displayed text). The compare view and the probs view always show data from the same model. To probe with a different model, re-submit; the snapshot updates.
+- **Slot-snapshot consistency.** The slot configuration used for a generation is recorded at submit time (`executedSlots`). If you generate with one model and then choose another in Settings, the Probs view still shows the first model's probabilities, because they belong to the text on screen. To probe with a different model, submit again.
 
-Together these mean the probs view is no longer a separate request waiting to happen; it is the second face of the response you already have. Compare and Probs always show the same text, with their data sourced from the same model snapshot. When a particular model can't return logprobs (Gemini 2.5 series, gpt-3.5-turbo, some Hugging Face routes), the empty state names the actual cause and recommends a working alternative — `gemini-2.0-flash`, `gpt-4o`/`gpt-4o-mini`, or an OpenRouter `openai/*` route — rather than implying a re-send will fix it.
+When a text has no probabilities, because the model does not supply them or the backend returned an incomplete list, the Probs view gives the reason and offers to generate that panel again. This replaces the text in the panel as well. Comparisons saved by earlier versions may hold probabilities from a second generation; these are kept in the file but not displayed over a text they do not match.
+
+On Hugging Face the router chooses a backend for each call, and backends differ in what they return. LLMbench sends Llama 3.3 70B and Gemma 4 31B to backends that returned complete probabilities when tested, and falls back to the router's choice if those are unavailable. The backend is recorded in the provenance of the JSON export.
 
 ### Measuring uncertainty: perplexity, entropy, and the long tail (v2.2.8+)
 
@@ -271,7 +273,7 @@ The Probs view adds a navigation strip with analytical tools and three optional 
 - **🟨 Pixels band.** Toggles a **token pixel map** — a bird's-eye grid where each cell is one token, coloured by probability. Five selectable palettes (Heat, Viridis, Magma, Ice, Mono). Cells are clickable and jump the cursor. Both panels use the same cell size for direct comparison. Exportable per-panel as high-resolution PNG.
 - **🕸️ Net band.** Toggles a **3D probability skyline** — a rotatable WebGL mesh surface (Three.js) where peaks are uncertain tokens. Each vertex is a token position, Y is displaced by entropy, rendered as a translucent surface with wireframe net overlay. Top-5 peaks carry floating labels; click any point to jump the cursor. Exportable per-panel as PNG at any rotation angle.
 
-Per-panel error states surface actual API messages (rate-limit text, authentication failures) instead of a generic "not supported" message. Logprobs require Google Gemini (2.0), OpenAI (direct or via OpenRouter), or Hugging Face (select models via Fireworks/Together backends). A **logprobs-compatible only** checkbox in Provider Settings greys out providers and models that do not expose token probabilities.
+Per-panel error states surface actual API messages (rate-limit text, authentication failures) instead of a generic "not supported" message. Logprobs require Google Gemini (2.0), OpenAI (direct or via OpenRouter), or Hugging Face (Llama 3.3 70B and Gemma 4 31B). A **logprobs-compatible only** checkbox in Provider Settings greys out providers and models that do not expose token probabilities.
 
 ## Analyse Modes
 

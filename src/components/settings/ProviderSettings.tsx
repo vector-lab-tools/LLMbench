@@ -468,14 +468,11 @@ export default function ProviderSettings({
               />
               Logprobs-compatible only
             </label>
-            {/* App-wide auto-fetch: when on, Compare mode fetches
-                logprobs alongside the main generation if both active
-                slots are logprobs-capable, so toggling the probs view
-                later never triggers a second model request. Persisted
-                in localStorage. */}
+            {/* App-wide: when on, Compare asks for logprobs in the same
+                call as the text. Persisted in localStorage. */}
             <label
               className="flex items-center gap-2 text-caption text-muted-foreground cursor-pointer select-none"
-              title="When on: Compare always fetches token probabilities at submit time so toggling the probs view never re-runs the model. Requires both active slots to support logprobs."
+              title="When on: Compare asks for token probabilities in the same call as the text. When off: hosted providers return the text only, and the Probs view offers to generate it again with them. Ollama always returns them."
             >
               <input
                 type="checkbox"

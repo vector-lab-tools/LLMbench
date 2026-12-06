@@ -79,6 +79,8 @@ export interface OutputProvenance {
   systemPrompt: string;
   responseTimeMs: number;
   generatedAt: string;
+  // The inference provider that Hugging Face or OpenRouter sent the call to
+  backend?: string;
 }
 
 // Default slots

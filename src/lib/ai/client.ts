@@ -132,6 +132,62 @@ function isRetryableError(error: unknown): boolean {
   return false;
 }
 
+// Turn a provider failure into a message the panel can show
+export function toFriendlyError(
+  error: unknown,
+  config: AIRequestConfig,
+  timeoutMs: number
+): unknown {
+  if (error instanceof Error) {
+    const message = error.message.toLowerCase();
+
+    // Abort / timeout
+    if (message.includes("abort") || error.name === "AbortError") {
+      return new Error(
+        `Request to ${PROVIDER_CONFIGS[config.provider].name} timed out after ${timeoutMs / 1000}s. The model may be overloaded or the response too long.`
+      );
+    }
+
+    if (message.includes("rate limit") || message.includes("rate_limit") || message.includes("429") || message.includes("too many requests")) {
+      return new Error(
+        `Rate limit exceeded for ${PROVIDER_CONFIGS[config.provider].name}. Please wait and try again.`
+      );
+    }
+
+    if (
+      message.includes("authentication") ||
+      message.includes("api key") ||
+      message.includes("unauthorized")
+    ) {
+      return new Error(
+        `Authentication failed for ${PROVIDER_CONFIGS[config.provider].name}. Check your API key.`
+      );
+    }
+
+    if (message.includes("model") && message.includes("not found")) {
+      return new Error(
+        `Model "${config.model}" not found for ${PROVIDER_CONFIGS[config.provider].name}.`
+      );
+    }
+
+    if (
+      message.includes("connection") ||
+      message.includes("econnrefused")
+    ) {
+      if (config.provider === "ollama") {
+        return new Error(
+          "Cannot connect to Ollama. Ensure Ollama is running with `ollama serve`."
+        );
+      }
+      return new Error(
+        `Cannot connect to ${PROVIDER_CONFIGS[config.provider].name}.`
+      );
+    }
+  }
+
+  return error;
+}
+
 // Generate a response from a single provider (with one automatic retry on rate limit)
 export async function generateAIResponse(
   config: AIRequestConfig,
@@ -179,54 +235,7 @@ export async function generateAIResponse(
 
       return { text: result.text, responseTimeMs };
     } catch (error) {
-      if (error instanceof Error) {
-        const message = error.message.toLowerCase();
-
-        // Abort / timeout
-        if (message.includes("abort") || error.name === "AbortError") {
-          throw new Error(
-            `Request to ${PROVIDER_CONFIGS[config.provider].name} timed out after ${timeoutMs / 1000}s. The model may be overloaded or the response too long.`
-          );
-        }
-
-        if (message.includes("rate limit") || message.includes("rate_limit") || message.includes("429") || message.includes("too many requests")) {
-          throw new Error(
-            `Rate limit exceeded for ${PROVIDER_CONFIGS[config.provider].name}. Please wait and try again.`
-          );
-        }
-
-        if (
-          message.includes("authentication") ||
-          message.includes("api key") ||
-          message.includes("unauthorized")
-        ) {
-          throw new Error(
-            `Authentication failed for ${PROVIDER_CONFIGS[config.provider].name}. Check your API key.`
-          );
-        }
-
-        if (message.includes("model") && message.includes("not found")) {
-          throw new Error(
-            `Model "${config.model}" not found for ${PROVIDER_CONFIGS[config.provider].name}.`
-          );
-        }
-
-        if (
-          message.includes("connection") ||
-          message.includes("econnrefused")
-        ) {
-          if (config.provider === "ollama") {
-            throw new Error(
-              "Cannot connect to Ollama. Ensure Ollama is running with `ollama serve`."
-            );
-          }
-          throw new Error(
-            `Cannot connect to ${PROVIDER_CONFIGS[config.provider].name}.`
-          );
-        }
-      }
-
-      throw error;
+      throw toFriendlyError(error, config, timeoutMs);
     } finally {
       clearTimeout(timer);
     }
@@ -262,58 +271,4 @@ export async function staggeredRun<T>(
     }
   }
   return results;
-}
-
-// Fan-out: dispatch same prompt to two providers in parallel
-export async function fanOutGenerate(
-  configA: AIRequestConfig,
-  configB: AIRequestConfig,
-  options: {
-    prompt: string;
-    systemPromptA?: string;
-    systemPromptB?: string;
-    temperatureA?: number;
-    temperatureB?: number;
-    maxTokensA?: number;
-    maxTokensB?: number;
-    // Per-panel retry support: when set, the corresponding side is not
-    // dispatched (no provider call, no billing). The skipped side's
-    // result is a sentinel error that the route layer can ignore.
-    skipA?: boolean;
-    skipB?: boolean;
-  }
-): Promise<{
-  A: { text: string; responseTimeMs: number } | { error: string };
-  B: { text: string; responseTimeMs: number } | { error: string };
-}> {
-  const skippedSentinel = { error: "(panel skipped)" };
-  const [resultA, resultB] = await Promise.allSettled([
-    options.skipA
-      ? Promise.resolve(skippedSentinel as never)
-      : generateAIResponse(configA, {
-          prompt: options.prompt,
-          systemPrompt: options.systemPromptA,
-          temperature: options.temperatureA,
-          maxTokens: options.maxTokensA,
-        }),
-    options.skipB
-      ? Promise.resolve(skippedSentinel as never)
-      : generateAIResponse(configB, {
-          prompt: options.prompt,
-          systemPrompt: options.systemPromptB,
-          temperature: options.temperatureB,
-          maxTokens: options.maxTokensB,
-        }),
-  ]);
-
-  return {
-    A:
-      resultA.status === "fulfilled"
-        ? resultA.value
-        : { error: resultA.reason?.message || "Panel A generation failed" },
-    B:
-      resultB.status === "fulfilled"
-        ? resultB.value
-        : { error: resultB.reason?.message || "Panel B generation failed" },
-  };
 }

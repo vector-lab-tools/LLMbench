@@ -6,31 +6,27 @@ import type { OutputProvenance, ProviderSlot } from "@/types/ai-settings";
 import { generateOllamaLogprobs, type HarmonyChannel } from "@/lib/ai/ollama-browser";
 import { getModelDisplayName } from "@/lib/ai/config";
 import { buildSystemPrompt } from "@/lib/ai/system-prompts";
+import { alignTokensToText } from "@/lib/ai/token-alignment";
 import type { TokenLogprob } from "@/types/analysis";
 
 export interface PanelOutput {
   text: string;
   provenance: OutputProvenance;
   /**
-   * Optional cached logprob tokens captured at generation time.
-   *
-   * For Ollama, the browser-direct path requests `logprobs` and
-   * `top_logprobs` in the *same* /v1/chat/completions call that returns
-   * the text, so we get a token-aligned distribution effectively for
-   * free. Caching the tokens here means the Probs view can render them
-   * without a second generation — which, crucially, at temperature > 0
-   * would diverge from the displayed text, leaving the heatmap
-   * describing a sample that was never on screen.
-   *
-   * For other providers we still fetch logprobs on demand via
-   * `/api/analyse/logprobs` after the user opens Probs — those server
-   * routes can't piggyback on the original generation path without a
-   * bigger refactor — and the temperature-drift problem exists there
-   * too in principle. Worth following up on the other providers, but
-   * the Ollama case is where it's most visible because David's typical
-   * Ollama temperature is 0.7+.
+   * Logprob tokens from the same call that returned `text`. At temperature
+   * above 0 a second generation gives a different text, so the Probs view
+   * reads only from here and never fetches its own. Present only when the
+   * tokens spell out `text`.
    */
   tokens?: TokenLogprob[];
+  /** Why `tokens` is absent, for the Probs view. */
+  logprobsNote?: string;
+  /**
+   * Tokens from a saved comparison that do not match its text (versions up
+   * to 2.2.29 fetched them in a second generation). Never displayed; kept so
+   * that saving the comparison again does not delete them.
+   */
+  unmatchedTokens?: TokenLogprob[];
   /**
    * Harmony-format channels the model emitted before its visible answer
    * (`thought`, `commentary`, …). Surfaced behind a chevron in the panel
@@ -49,6 +45,78 @@ export interface PanelError {
 }
 
 export type PanelResult = PanelOutput | PanelError;
+
+interface PanelPayload {
+  error?: string;
+  text?: string;
+  provenance?: Record<string, unknown>;
+  responseTimeMs?: number;
+  tokens?: TokenLogprob[];
+  logprobsNote?: string;
+  hiddenChannels?: HarmonyChannel[];
+}
+
+function buildResult(panel: PanelPayload | undefined | null): PanelResult | null {
+  if (!panel) return null;
+  const generatedAt = (panel.provenance as { generatedAt?: string } | undefined)?.generatedAt
+    || new Date().toISOString();
+  const provenance = { ...(panel.provenance ?? {}), generatedAt };
+  if (panel.error) {
+    return { error: panel.error, provenance: { ...provenance, responseTimeMs: 0 } } as PanelResult;
+  }
+  return {
+    text: panel.text ?? "",
+    provenance: { ...provenance, responseTimeMs: panel.responseTimeMs ?? 0 },
+    ...(panel.tokens?.length ? { tokens: panel.tokens } : {}),
+    ...(panel.logprobsNote ? { logprobsNote: panel.logprobsNote } : {}),
+    // Hidden harmony channels for the chevron UI in CompareMode.
+    ...(panel.hiddenChannels?.length ? { hiddenChannels: panel.hiddenChannels } : {}),
+  } as PanelResult;
+}
+
+// Ollama runs from the browser, because a deployed LLMbench cannot reach the
+// user's machine. The comparison is trimmed and case-insensitive so that an
+// older saved provider string still takes this route.
+const isOllama = (s: ProviderSlot) =>
+  typeof s?.provider === "string" && s.provider.trim().toLowerCase() === "ollama";
+
+async function callOllama(slot: ProviderSlot, prompt: string, noMarkdown: boolean): Promise<PanelPayload> {
+  const model = slot.customModelId || slot.model;
+  const provenance = {
+    provider: slot.provider,
+    model,
+    modelDisplayName: getModelDisplayName(slot.provider, model),
+    temperature: slot.temperature,
+    systemPrompt: slot.systemPrompt,
+  };
+  try {
+    const out = await generateOllamaLogprobs({
+      baseUrl: slot.baseUrl || "http://127.0.0.1:11434",
+      model,
+      prompt,
+      systemPrompt: buildSystemPrompt(slot.systemPrompt || undefined, noMarkdown),
+      temperature: slot.temperature,
+      topK: 5,
+      disableThinking: slot.disableThinking,
+    });
+    const tokens = alignTokensToText(out.text, out.tokens);
+    return {
+      text: out.text,
+      responseTimeMs: out.responseTimeMs,
+      provenance,
+      hiddenChannels: out.hiddenChannels,
+      ...(tokens
+        ? { tokens }
+        : {
+            logprobsNote: out.tokens.length
+              ? `Ollama returned token probabilities for ${model} that do not match the whole of this text, so they are not shown.`
+              : `Ollama returned no token probabilities for ${model}. Older versions of Ollama do not supply them.`,
+          }),
+    };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Ollama call failed", provenance };
+  }
+}
 
 export function isPanelOutput(result: PanelResult): result is PanelOutput {
   return "text" in result;
@@ -74,7 +142,7 @@ export interface DispatchState {
 }
 
 export function usePromptDispatch() {
-  const { slots, noMarkdown } = useProviderSettings();
+  const { slots, noMarkdown, autoFetchLogprobs } = useProviderSettings();
 
   const [state, setState] = useState<DispatchState>({
     isLoading: false,
@@ -111,94 +179,10 @@ export function usePromptDispatch() {
         executedSlots: { A: slotA, B: slotB },
       });
 
-      // Routing decision: Ollama slots run from the browser directly
-      // (so a deployed LLMbench can reach a local Ollama once the
-      // user has set OLLAMA_ORIGINS=*); other providers go through
-      // the server-side /api/generate route as before. The
-      // server-side route accepts a `panel: "A"|"B"|"both"` field
-      // (added in v2.15.21) that skips one slot, so when one side
-      // is Ollama we can ask the server to handle the other side
-      // only and run Ollama in parallel from the browser.
-      //
-      // Comparison is case-insensitive and trimmed because David hit
-      // a real-world case (v2.15.36) where slot A landed on the
-      // server-side ollama path while slot B took the browser-direct
-      // path, despite both being configured as Ollama in the UI —
-      // most likely cause was a non-canonical provider string (older
-      // localStorage migration, accidental whitespace) that failed
-      // the strict `=== "ollama"` check on the client but matched
-      // the server's equivalent. Defensive normalisation prevents
-      // the fork from skewing again.
-      const isOllama = (s: ProviderSlot) =>
-        typeof s?.provider === "string" &&
-        s.provider.trim().toLowerCase() === "ollama";
+      // Ollama slots run from the browser; the others go through
+      // /api/generate, whose `panel` field skips the Ollama side.
       const aOllama = isOllama(slotA);
       const bOllama = isOllama(slotB);
-
-      const buildResult = (panel: { error?: string; text?: string; provenance?: Record<string, unknown>; responseTimeMs?: number; tokens?: TokenLogprob[]; hiddenChannels?: HarmonyChannel[] } | undefined): PanelResult | null => {
-        if (!panel) return null;
-        const generatedAt = (panel.provenance as { generatedAt?: string } | undefined)?.generatedAt
-          || new Date().toISOString();
-        const provenance = { ...(panel.provenance ?? {}), generatedAt };
-        if (panel.error) {
-          return { error: panel.error, provenance: { ...provenance, responseTimeMs: 0 } } as PanelResult;
-        }
-        return {
-          text: panel.text ?? "",
-          provenance: { ...provenance, responseTimeMs: panel.responseTimeMs ?? 0 },
-          // Forward cached Ollama tokens (if any) so Compare's Probs view
-          // can render them without a second generation. See PanelOutput.tokens.
-          ...(panel.tokens && panel.tokens.length > 0 ? { tokens: panel.tokens } : {}),
-          // Hidden harmony channels for the chevron UI in CompareMode.
-          ...(panel.hiddenChannels && panel.hiddenChannels.length > 0 ? { hiddenChannels: panel.hiddenChannels } : {}),
-        } as PanelResult;
-      };
-
-      // Browser-direct Ollama call wrapped to match the panel-payload
-      // shape so buildResult can consume it identically to the API
-      // route's response.
-      const callOllama = async (slot: ProviderSlot) => {
-        const modelName = slot.customModelId || slot.model;
-        const provenanceBase = {
-          provider: slot.provider,
-          model: modelName,
-          modelDisplayName: getModelDisplayName(slot.provider, modelName),
-          temperature: slot.temperature,
-          systemPrompt: slot.systemPrompt,
-        };
-        try {
-          // Request logprobs alongside text in the same /v1/chat/completions
-          // call. Ollama returns them either way once supported (v0.4.x+),
-          // and the cost on the wire is small relative to a second
-          // generation. Caching the tokens with the text keeps the Probs
-          // view consistent with what was displayed — at temperature > 0,
-          // a second generation would produce a different sample and the
-          // heatmap would describe text that was never on screen.
-          const out = await generateOllamaLogprobs({
-            baseUrl: slot.baseUrl || "http://127.0.0.1:11434",
-            model: modelName,
-            prompt,
-            systemPrompt: buildSystemPrompt(slot.systemPrompt || undefined, noMarkdown),
-            temperature: slot.temperature,
-            topK: 5,
-            disableThinking: slot.disableThinking,
-          });
-          return {
-            text: out.text,
-            responseTimeMs: out.responseTimeMs,
-            provenance: provenanceBase,
-            // Empty array → older Ollama or model that doesn't surface
-            // logprobs; the Probs view will fall back to a re-fetch.
-            tokens: out.tokens.length > 0 ? out.tokens : undefined,
-            hiddenChannels: out.hiddenChannels,
-          };
-        } catch (err) {
-          return {
-            error: err instanceof Error ? err.message : "Ollama call failed",
-            provenance: provenanceBase,
-          };
-        }
-      };
 
       try {
         // Fan out: Ollama slots → browser-direct, others → /api/generate
@@ -215,18 +199,18 @@ export function usePromptDispatch() {
           ? fetch("/api/generate", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ prompt, slotA, slotB, noMarkdown, panel: serverPanel }),
+              body: JSON.stringify({ prompt, slotA, slotB, noMarkdown, panel: serverPanel, logprobs: autoFetchLogprobs }),
             })
           : Promise.resolve(null);
 
-        const ollamaPromiseA = aOllama ? callOllama(slotA) : Promise.resolve(null);
-        const ollamaPromiseB = bOllama ? callOllama(slotB) : Promise.resolve(null);
+        const ollamaPromiseA = aOllama ? callOllama(slotA, prompt, noMarkdown) : Promise.resolve(null);
+        const ollamaPromiseB = bOllama ? callOllama(slotB, prompt, noMarkdown) : Promise.resolve(null);
 
         const [serverResp, ollamaA, ollamaB] = await Promise.all([
           serverPromise, ollamaPromiseA, ollamaPromiseB,
         ]);
 
-        let serverData: { A?: unknown; B?: unknown; generatedAt?: string } = {};
+        let serverData: { A?: PanelPayload; B?: PanelPayload } = {};
         if (serverResp) {
           if (!serverResp.ok) {
             const errorData = await serverResp.json().catch(() => null);
@@ -237,16 +221,16 @@ export function usePromptDispatch() {
 
         // Merge: Ollama-side result wins if Ollama; otherwise take the
         // server's payload for that side.
-        const panelA = aOllama ? ollamaA! : (serverData as { A?: Parameters<typeof buildResult>[0] }).A;
-        const panelB = bOllama ? ollamaB! : (serverData as { B?: Parameters<typeof buildResult>[0] }).B;
+        const panelA = aOllama ? ollamaA : serverData.A;
+        const panelB = bOllama ? ollamaB : serverData.B;
 
         setState({
           isLoading: false,
           loadingA: false,
           loadingB: false,
           prompt,
-          resultA: buildResult(panelA as Parameters<typeof buildResult>[0]),
-          resultB: buildResult(panelB as Parameters<typeof buildResult>[0]),
+          resultA: buildResult(panelA),
+          resultB: buildResult(panelB),
           error: null,
           executedSlots: { A: slotA, B: slotB },
         });
@@ -260,7 +244,7 @@ export function usePromptDispatch() {
         }));
       }
     },
-    [slots]
+    [slots, noMarkdown, autoFetchLogprobs]
   );
 
   // Re-run generation for a single panel, leaving the other panel's
@@ -269,9 +253,10 @@ export function usePromptDispatch() {
   // mismatch, etc.) and the user fixes the slot in Settings before
   // retrying. Calls the same /api/generate endpoint with `panel: "A"`
   // or `panel: "B"` so only the requested slot's provider is dispatched
-  // (no re-billing of the working panel).
+  // (no re-billing of the working panel). The Probs view also uses it, with
+  // `logprobs: true`, to replace a text that came without probabilities.
   const retryPanel = useCallback(
-    async (panel: "A" | "B", temperatureOverride?: number) => {
+    async (panel: "A" | "B", temperatureOverride?: number, logprobs: boolean = autoFetchLogprobs): Promise<boolean> => {
       setState((prev) => {
         if (!prev.prompt) return prev;
         return {
@@ -293,68 +278,24 @@ export function usePromptDispatch() {
       const currentPrompt = (await new Promise<string | null>((resolve) => {
         setState((prev) => { resolve(prev.prompt); return prev; });
       }));
-      if (!currentPrompt) return;
+      if (!currentPrompt) return false;
+
+      // If the panel already held a text and the new call fails, put the
+      // text back and report the failure in the Probs view.
+      const previous = panel === "A" ? state.resultA : state.resultB;
+      const restore = (message: string): PanelResult | null =>
+        previous && isPanelOutput(previous)
+          ? { ...previous, logprobsNote: `Generating again failed, so the earlier text was kept. ${message}` }
+          : null;
 
       const slotA = temperatureOverride !== undefined ? { ...slots.A, temperature: temperatureOverride } : slots.A;
       const slotB = temperatureOverride !== undefined ? { ...slots.B, temperature: temperatureOverride } : slots.B;
       const retrySlot = panel === "A" ? slotA : slotB;
 
-      const buildResult = (p: { error?: string; text?: string; provenance?: Record<string, unknown>; responseTimeMs?: number } | undefined): PanelResult | null => {
-        if (!p) return null;
-        const generatedAt = (p.provenance as { generatedAt?: string } | undefined)?.generatedAt || new Date().toISOString();
-        const provenance = { ...(p.provenance ?? {}), generatedAt };
-        if (p.error) return { error: p.error, provenance: { ...provenance, responseTimeMs: 0 } } as PanelResult;
-        return { text: p.text ?? "", provenance: { ...provenance, responseTimeMs: p.responseTimeMs ?? 0 } } as PanelResult;
-      };
-
       try {
-        // Same Ollama-fork as the main dispatch (v2.15.34): if the
-        // retried slot is Ollama, bypass /api/generate and call the
-        // browser-direct client. Without this, "Retry Panel A" against
-        // an Ollama slot from a deployed LLMbench would route through
-        // Vercel and surface the server-side "Cannot connect to Ollama"
-        // error — exactly the v2.15.36-shipped bug David spotted.
-        let panelData: Parameters<typeof buildResult>[0];
-        // Same case-insensitive provider check as dispatch — see comment
-        // there for the rationale.
-        const retryIsOllama =
-          typeof retrySlot?.provider === "string" &&
-          retrySlot.provider.trim().toLowerCase() === "ollama";
-        if (retryIsOllama) {
-          const modelName = retrySlot.customModelId || retrySlot.model;
-          const provenanceBase = {
-            provider: retrySlot.provider,
-            model: modelName,
-            modelDisplayName: getModelDisplayName(retrySlot.provider, modelName),
-            temperature: retrySlot.temperature,
-            systemPrompt: retrySlot.systemPrompt,
-          };
-          try {
-            // Capture logprobs in the same call (see callOllama above for
-            // the temperature-drift rationale). Retry must match dispatch
-            // so a retried panel's Probs view also reads from cache.
-            const out = await generateOllamaLogprobs({
-              baseUrl: retrySlot.baseUrl || "http://127.0.0.1:11434",
-              model: modelName,
-              prompt: currentPrompt,
-              systemPrompt: buildSystemPrompt(retrySlot.systemPrompt || undefined, noMarkdown),
-              temperature: retrySlot.temperature,
-              topK: 5,
-              disableThinking: retrySlot.disableThinking,
-            });
-            panelData = {
-              text: out.text,
-              responseTimeMs: out.responseTimeMs,
-              provenance: provenanceBase,
-              ...(out.tokens.length > 0 ? { tokens: out.tokens } : {}),
-              ...(out.hiddenChannels ? { hiddenChannels: out.hiddenChannels } : {}),
-            };
-          } catch (err) {
-            panelData = {
-              error: err instanceof Error ? err.message : "Ollama call failed",
-              provenance: provenanceBase,
-            };
-          }
+        let panelData: PanelPayload | undefined;
+        if (isOllama(retrySlot)) {
+          panelData = await callOllama(retrySlot, currentPrompt, noMarkdown);
         } else {
           const response = await fetch("/api/generate", {
             method: "POST",
@@ -365,6 +306,7 @@ export function usePromptDispatch() {
               slotB,
               noMarkdown,
               panel,
+              logprobs,
             }),
           });
           if (!response.ok) {
@@ -372,40 +314,52 @@ export function usePromptDispatch() {
             throw new Error(errorData?.error || `Server error: ${response.status}`);
           }
           const data = await response.json();
-          panelData = (panel === "A" ? data.A : data.B) as Parameters<typeof buildResult>[0];
+          panelData = panel === "A" ? data.A : data.B;
         }
+
+        const failed = !panelData || !!panelData.error;
+        const restored = failed ? restore(panelData?.error ?? "") : null;
+        const next = restored ?? buildResult(panelData);
 
         setState((prev) => ({
           ...prev,
           isLoading: false,
           loadingA: panel === "A" ? false : prev.loadingA,
           loadingB: panel === "B" ? false : prev.loadingB,
-          resultA: panel === "A" ? buildResult(panelData) : prev.resultA,
-          resultB: panel === "B" ? buildResult(panelData) : prev.resultB,
+          resultA: panel === "A" ? next : prev.resultA,
+          resultB: panel === "B" ? next : prev.resultB,
           error: null,
           // The retried panel is now executing under the latest slot
           // config, even if the other panel was generated earlier under
           // different slots. Update the snapshot for the retried side
           // only — the other side's snapshot remains pinned to whatever
           // produced its current text.
-          executedSlots: prev.executedSlots
+          executedSlots: restored
+            ? prev.executedSlots
+            : prev.executedSlots
             ? {
                 A: panel === "A" ? slotA : prev.executedSlots.A,
                 B: panel === "B" ? slotB : prev.executedSlots.B,
               }
             : { A: slotA, B: slotB },
         }));
+        return !failed;
       } catch (err) {
+        const message = err instanceof Error ? err.message : "Retry failed";
+        const restored = restore(message);
         setState((prev) => ({
           ...prev,
           isLoading: false,
           loadingA: panel === "A" ? false : prev.loadingA,
           loadingB: panel === "B" ? false : prev.loadingB,
-          error: err instanceof Error ? err.message : "Retry failed",
+          resultA: panel === "A" && restored ? restored : prev.resultA,
+          resultB: panel === "B" && restored ? restored : prev.resultB,
+          error: message,
         }));
+        return false;
       }
     },
-    [slots, noMarkdown]
+    [slots, noMarkdown, autoFetchLogprobs, state.resultA, state.resultB]
   );
 
   const reset = useCallback(() => {

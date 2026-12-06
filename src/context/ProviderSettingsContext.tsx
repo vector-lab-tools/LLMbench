@@ -14,10 +14,8 @@ import type { UncertaintyUnit } from "@/lib/metrics/uncertainty";
 
 const STORAGE_KEY = "llmbench-provider-settings";
 const NO_MARKDOWN_KEY = "llmbench-no-markdown";
-// App-wide opt-in: when true, Compare auto-fetches logprobs alongside the
-// main generation if both active slots are logprobs-capable. Avoids the
-// "switch to probs view → second API request" round-trip and lets users
-// keep diff and probs views in sync from a single submit.
+// App-wide: when true, Compare asks hosted providers for logprobs in the
+// same call as the text.
 const AUTO_LOGPROBS_KEY = "llmbench-auto-fetch-logprobs";
 // Display unit for token-level uncertainty across the Probs / heatmap /
 // sentence-entropy / sampling-step UIs. "perplexity" by default because
@@ -99,10 +97,7 @@ export function ProviderSettingsProvider({
   const [showSettings, setShowSettings] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [noMarkdown, setNoMarkdownState] = useState(true); // default: on
-  // Logprobs are a first-class capability of LLMbench — defaulting auto-fetch
-  // ON means that whenever both active slots support it, the probs view
-  // opens with data already loaded rather than triggering a second model
-  // request. Power users can still turn this off in Settings.
+  // On by default: Compare asks for logprobs in the same call as the text.
   const [autoFetchLogprobs, setAutoFetchLogprobsState] = useState(true);
   // Default to perplexity — easier to read for a humanities audience.
   const [uncertaintyUnit, setUncertaintyUnitState] = useState<UncertaintyUnit>("perplexity");

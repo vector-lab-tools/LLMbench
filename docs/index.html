@@ -275,7 +275,7 @@
       <p class="lead-in" style="margin-bottom:16px">Sampling and model versions vary, so your numbers will differ from these. The steps are what carry over, from a cold start to reading a model's discarded alternatives.</p>
       <ol class="steps">
         <li><b>Open the app.</b> Go to <a href="https://llm-bench-mu.vercel.app">llm-bench-mu.vercel.app</a>, or clone and run it locally (see <a href="#setup">Setup</a>).</li>
-        <li><b>Connect a model that returns token probabilities.</b> Add a key for one of the providers in <a href="#setup">Setup</a>, or start a local Ollama, which needs no key and keeps the text on your machine. An HF model that returns logprobs (currently <span class="key">Llama-3.3-70B-Instruct</span>), or any Ollama model, works.</li>
+        <li><b>Connect a model that returns token probabilities.</b> Add a key for one of the providers in <a href="#setup">Setup</a>, or start a local Ollama, which needs no key and keeps the text on your machine. An HF model that returns logprobs (currently <span class="key">Llama-3.3-70B-Instruct</span> or <span class="key">gemma-4-31B-it</span>), or any Ollama model, works.</li>
         <li><b>Run a Compare.</b> Set both panels to open-weight models, give each the same prompt to open an essay on Calvino's <em>Cybernetics and Ghosts</em>, and run them together.</li>
         <li><b>Read the first token.</b> Switch a panel to the Probs view and click the first token. The inspector lists the candidates it was drawn from, each with its probability and the perplexity at that step. Where the two models' first tokens differ, you have a divergence point of your own.</li>
       </ol>
@@ -442,7 +442,7 @@
 
         <div class="prov">
           <h4>Hugging Face <span class="pill yes">logprobs on some models</span></h4>
-          <p>Token at <a href="https://huggingface.co/settings/tokens">huggingface.co/settings/tokens</a>, begins <span class="key">hf_</span>. The router sends your request to a third-party backend whose logprobs support varies by model and shifts over time; <span class="key">meta-llama/Llama-3.3-70B-Instruct</span> currently returns full logprobs with the candidate distribution. <b>Blocker:</b> the token needs inference permission (a fine-grained token with "Make calls to Inference Providers" enabled, or a classic read token), and the account needs pre-paid credits or an HF PRO subscription.</p>
+          <p>Token at <a href="https://huggingface.co/settings/tokens">huggingface.co/settings/tokens</a>, begins <span class="key">hf_</span>. The router sends your request to a third-party backend whose logprobs support varies by model and shifts over time; LLMbench sends <span class="key">meta-llama/Llama-3.3-70B-Instruct</span> and <span class="key">google/gemma-4-31B-it</span> to backends that return them in full. <b>Blocker:</b> the token needs inference permission (a fine-grained token with "Make calls to Inference Providers" enabled, or a classic read token), and the account needs pre-paid credits or an HF PRO subscription.</p>
         </div>
 
         <div class="prov">
@@ -521,7 +521,7 @@ npm run dev     # then open http://localhost:3000</pre>
         </details>
         <details>
           <summary>Which providers return token probabilities for the Probs view?</summary>
-          <p>OpenAI, Google Gemini on the <span class="key">gemini-2.0-flash</span> model only, OpenRouter on its <span class="key">openai/*</span> routes, Hugging Face on the Qwen2.5-Coder models, and any local Ollama. Anthropic does not return logprobs, so Compare, the word-level diff, the tone view and the divergence metrics work with Claude, but the Probs view and the probability-based probes stay inactive.</p>
+          <p>OpenAI, Google Gemini on the <span class="key">gemini-2.0-flash</span> model only, OpenRouter on its <span class="key">openai/*</span> routes, Hugging Face on Llama 3.3 70B and Gemma 4 31B, and any local Ollama. Anthropic does not return logprobs, so Compare, the word-level diff, the tone view and the divergence metrics work with Claude, but the Probs view and the probability-based probes stay inactive.</p>
         </details>
         <details>
           <summary>My Gemini key works, but the Probs view is empty. Why?</summary>
@@ -547,7 +547,7 @@ npm run dev     # then open http://localhost:3000</pre>
         </details>
         <details>
           <summary>Which Hugging Face models actually return logprobs?</summary>
-          <p>HF's available models and their logprobs support shift over time, because the router hands your request to a third-party backend. As things stand, <span class="key">meta-llama/Llama-3.3-70B-Instruct</span> returns full logprobs including the candidate distribution. Some models return a token's own probability but no candidate list, and some return none. The account needs pre-paid credits or an HF PRO subscription, and the token needs inference permission. If one model returns nothing, try another, or use a local Ollama, which always returns them.</p>
+          <p>HF's available models and their logprobs support shift over time, because the router hands your request to a third-party backend. As things stand, <span class="key">meta-llama/Llama-3.3-70B-Instruct</span> and <span class="key">google/gemma-4-31B-it</span> return full logprobs including the candidate distribution, and LLMbench sends both to backends that supply them. Other backends leave out the first tokens or return none; LLMbench then shows the text and says why there are no probabilities. The account needs pre-paid credits or an HF PRO subscription, and the token needs inference permission. If one model returns nothing, try another, or use a local Ollama, which always returns them.</p>
         </details>
         <details>
           <summary>Can I use my institution's own endpoint?</summary>

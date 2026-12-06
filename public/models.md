@@ -63,8 +63,8 @@ The first model in each list is the default.
 
 - `meta-llama/Llama-3.3-70B-Instruct` - Llama 3.3 70B Instruct (logprobs)
 - `google/gemma-4-31B-it` - Gemma 4 31B (logprobs)
-- `meta-llama/Llama-3.1-8B-Instruct` - Llama 3.1 8B Instruct (logprobs)
-- `Qwen/Qwen3.5-27B` - Qwen3.5 27B (logprobs)
+- `meta-llama/Llama-3.1-8B-Instruct` - Llama 3.1 8B Instruct
+- `Qwen/Qwen3.5-27B` - Qwen3.5 27B
 - `Qwen/Qwen2.5-72B-Instruct` - Qwen2.5 72B Instruct
 - `Qwen/Qwen3-32B` - Qwen3 32B
 - `deepseek-ai/DeepSeek-V3` - DeepSeek V3

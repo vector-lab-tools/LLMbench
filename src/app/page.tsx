@@ -389,7 +389,7 @@ export default function Home() {
                   <div className="space-y-3">
                     <h3 className="font-display text-display-sm font-semibold">Token probabilities (Probs)</h3>
                     <p className="text-muted-foreground">
-                      With <strong className="text-foreground">Auto-fetch logprobs</strong> on (the default), the per-token distributions arrive with the response itself, so toggling <strong className="text-foreground">Probs</strong> is a pure visual change with no extra API call. The dot on the button shows the cache state: green ready, amber fetching. Confident tokens stay uncoloured; below 70% the highlight runs from pale yellow through orange to deep red.
+                      With <strong className="text-foreground">Auto-fetch logprobs</strong> on (the default), the per-token distributions arrive in the same call as the response, so <strong className="text-foreground">Probs</strong> shows the probabilities of the text in the panel. A green dot on the button means they are ready. If a model returns none, the panel says why and offers to generate the text again. Confident tokens stay uncoloured; below 70% the highlight runs from pale yellow through orange to deep red.
                     </p>
                     <div className="text-muted-foreground">
                       <p className="mb-1.5"><strong className="text-foreground">Colour reference</strong> (dark mode uses lower lightness across the same hues and thresholds):</p>

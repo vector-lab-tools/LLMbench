@@ -2,12 +2,14 @@
  * Fan-out API Route
  *
  * Receives a prompt + both provider configs, dispatches to two LLMs
- * in parallel via Promise.allSettled, returns both responses with
- * provenance metadata.
+ * in parallel, returns both responses with provenance metadata. Token
+ * logprobs are requested in the same call as the text, so that the Probs
+ * view describes the response in the panel.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { validateAIConfig, fanOutGenerate } from "@/lib/ai/client";
+import { validateAIConfig, generateAIResponse } from "@/lib/ai/client";
+import { generateWithLogprobs, type GenerationWithLogprobs } from "@/lib/ai/generate-with-logprobs";
 import { getModelDisplayName } from "@/lib/ai/config";
 import { buildSystemPrompt } from "@/lib/ai/system-prompts";
 import type { AIProvider } from "@/types/ai-settings";
@@ -32,6 +34,36 @@ interface GenerateRequest {
   // route only dispatches that slot's call. Default "both" preserves
   // existing behaviour for normal submissions.
   panel?: "A" | "B" | "both";
+  // Ask for token logprobs in the same call. Default true.
+  logprobs?: boolean;
+}
+
+async function runSlot(slot: SlotPayload, prompt: string, noMarkdown: boolean, logprobs: boolean) {
+  const model = slot.customModelId || slot.model;
+  const provenance = {
+    provider: slot.provider,
+    model,
+    modelDisplayName: getModelDisplayName(slot.provider, model),
+    temperature: slot.temperature,
+    systemPrompt: slot.systemPrompt,
+  };
+  const config = { provider: slot.provider, model, apiKey: slot.apiKey, baseUrl: slot.baseUrl };
+  const options = {
+    prompt,
+    systemPrompt: buildSystemPrompt(slot.systemPrompt || undefined, noMarkdown),
+    temperature: slot.temperature,
+  };
+  try {
+    const { backend, ...output }: GenerationWithLogprobs = logprobs
+      ? await generateWithLogprobs(config, options)
+      : {
+          ...(await generateAIResponse(config, options)),
+          logprobsNote: "This text was generated without token probabilities, because Auto-fetch logprobs is off in Settings.",
+        };
+    return { ...output, provenance: { ...provenance, ...(backend ? { backend } : {}) } };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Generation failed", provenance };
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -46,7 +78,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { prompt, slotA, slotB, noMarkdown = false, panel = "both" } = body;
+  const { prompt, slotA, slotB, noMarkdown = false, panel = "both", logprobs = true } = body;
 
   if (!prompt || !prompt.trim()) {
     return NextResponse.json(
@@ -127,64 +159,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = await fanOutGenerate(configA, configB, {
-    prompt,
-    systemPromptA: buildSystemPrompt(slotA.systemPrompt || undefined, noMarkdown),
-    systemPromptB: buildSystemPrompt(slotB.systemPrompt || undefined, noMarkdown),
-    temperatureA: slotA.temperature,
-    temperatureB: slotB.temperature,
-    skipA: !wantA,
-    skipB: !wantB,
-  });
+  const [A, B] = await Promise.all([
+    wantA ? runSlot(slotA, prompt, noMarkdown, logprobs) : undefined,
+    wantB ? runSlot(slotB, prompt, noMarkdown, logprobs) : undefined,
+  ]);
 
-  // Build response with provenance. Panels excluded by `panel` are
-  // omitted from the payload entirely so the client merges only the
-  // retried side back into state.
-  const response: {
-    prompt: string;
-    generatedAt: string;
-    panel: "A" | "B" | "both";
-    A?: unknown;
-    B?: unknown;
-  } = {
+  // Panels excluded by `panel` are omitted from the payload entirely so the
+  // client merges only the retried side back into state.
+  return NextResponse.json({
     prompt,
     generatedAt: now,
     panel,
-  };
-  if (wantA) {
-    response.A = {
-      ...("text" in result.A
-        ? { text: result.A.text, responseTimeMs: result.A.responseTimeMs }
-        : { error: result.A.error }),
-      provenance: {
-        provider: slotA.provider,
-        model: slotA.customModelId || slotA.model,
-        modelDisplayName: getModelDisplayName(
-          slotA.provider,
-          slotA.customModelId || slotA.model
-        ),
-        temperature: slotA.temperature,
-        systemPrompt: slotA.systemPrompt,
-      },
-    };
-  }
-  if (wantB) {
-    response.B = {
-      ...("text" in result.B
-        ? { text: result.B.text, responseTimeMs: result.B.responseTimeMs }
-        : { error: result.B.error }),
-      provenance: {
-        provider: slotB.provider,
-        model: slotB.customModelId || slotB.model,
-        modelDisplayName: getModelDisplayName(
-          slotB.provider,
-          slotB.customModelId || slotB.model
-        ),
-        temperature: slotB.temperature,
-        systemPrompt: slotB.systemPrompt,
-      },
-    };
-  }
-
-  return NextResponse.json(response);
+    ...(A ? { A } : {}),
+    ...(B ? { B } : {}),
+  });
 }

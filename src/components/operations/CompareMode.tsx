@@ -92,6 +92,7 @@ const ProbabilitySkyline = dynamic(
     ),
   }
 );
+import { alignTokensToText } from "@/lib/ai/token-alignment";
 import type { TokenLogprob } from "@/types/analysis";
 import {
   DEFAULT_ANNOTATION_DISPLAY_SETTINGS,
@@ -172,15 +173,26 @@ function panelResultToOutput(
 }
 
 function outputToPanelResult(
-  output: ComparisonOutput | null
+  output: ComparisonOutput | null,
+  savedTokens?: TokenLogprob[]
 ): PanelResult | null {
   if (!output) return null;
   if (output.error) {
     return { error: output.error, provenance: output.provenance };
   }
+  const tokens = alignTokensToText(output.text, savedTokens);
   return {
     text: output.text,
     provenance: output.provenance,
+    ...(tokens
+      ? { tokens }
+      : savedTokens?.length
+        ? {
+            unmatchedTokens: savedTokens,
+            logprobsNote:
+              "The token probabilities saved with this comparison do not match its text, so they are not shown. Versions up to 2.2.29 could fetch them from a second generation.",
+          }
+        : { logprobsNote: "This comparison was saved without token probabilities." }),
     ...(output.hiddenChannels && output.hiddenChannels.length > 0
       ? { hiddenChannels: output.hiddenChannels }
       : {}),
@@ -279,10 +291,8 @@ function AnnotatedPanelDisplay({
   onControlledIndexChange,
   secondControlledIndex,
   onSecondControlledIndexChange,
-  logprobsLoading,
   logprobCapable,
-  logprobError,
-  onRetryLogprobs,
+  onRegenerate,
   onRetryPanel,
 }: {
   panel: "A" | "B";
@@ -306,10 +316,8 @@ function AnnotatedPanelDisplay({
   onControlledIndexChange?: (i: number) => void;
   secondControlledIndex?: number | null;
   onSecondControlledIndexChange?: (i: number | null) => void;
-  logprobsLoading?: boolean;
   logprobCapable?: boolean;
-  logprobError?: string | null;
-  onRetryLogprobs?: () => void;
+  onRegenerate?: () => void;
   onRetryPanel?: () => void;
 }) {
   const editCallbacks = useMemo(
@@ -466,67 +474,32 @@ function AnnotatedPanelDisplay({
         </div>
       ) : viewMode === "probs" && outputText !== null ? (
         <div className="flex-1 flex items-center justify-center p-6">
-          {logprobsLoading ? (
-            <div className="text-center text-muted-foreground">
-              <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin opacity-60" />
-              <p className="text-caption">Working&hellip;</p>
-              <p className="text-[10px] opacity-70 mt-1">Fetching token probabilities</p>
-            </div>
-          ) : logprobError ? (
-            <div className="text-center text-red-500/80 max-w-sm">
-              <AlertCircle className="w-5 h-5 mx-auto mb-2 opacity-60" />
-              <p className="text-caption font-medium">
-                Logprobs request failed for Panel {panel}
-              </p>
-              <p className="text-[10px] opacity-80 mt-1 break-words whitespace-pre-wrap">
-                {logprobError}
-              </p>
-              {/* Retry without re-sending the prompt — handy after the
-                  user has switched models in Settings (e.g. Gemini 2.5 →
-                  2.0 to enable logprobs) and wants to re-fetch the same
-                  response's token probabilities under the new slot. */}
-              {onRetryLogprobs && (
+          <div className="text-center text-muted-foreground max-w-sm">
+            <AlertCircle className="w-5 h-5 mx-auto mb-2 opacity-50" />
+            <p className="text-caption">
+              No token probabilities for Panel {panel}
+            </p>
+            <p className="text-[10px] opacity-80 mt-1 break-words whitespace-pre-wrap">
+              {(result && isPanelOutput(result) && result.logprobsNote) ||
+                "None were returned with this text."}
+            </p>
+            {logprobCapable && onRegenerate && (
+              <>
                 <button
                   type="button"
-                  onClick={onRetryLogprobs}
+                  onClick={onRegenerate}
                   className="btn-editorial-ghost mt-3 inline-flex items-center gap-1 text-[10px] px-2 py-1 text-foreground/80"
-                  title="Re-fetch token probabilities with the current settings"
+                  title={`Send the same prompt again for Panel ${panel}, with the current settings`}
                 >
                   <RotateCcw className="w-3 h-3" />
-                  Retry with current settings
+                  Generate Panel {panel} again
                 </button>
-              )}
-            </div>
-          ) : logprobCapable ? (
-            // The provider supports logprobs in general (Google / OpenAI /
-            // OpenRouter / HF) but no tokens came back. This is most often
-            // a model-level constraint: Gemini 2.5 Pro/Flash/Flash-Lite
-            // ignore the responseLogprobs flag, gpt-3.5-turbo silently
-            // returns no logprobs, some HF-routed chat models do the
-            // same. Word the empty-state honestly rather than implying a
-            // re-send will fix it.
-            <div className="text-center text-muted-foreground max-w-xs">
-              <AlertCircle className="w-5 h-5 mx-auto mb-2 opacity-50" />
-              <p className="text-caption">
-                No token probabilities returned for Panel {panel}.
-              </p>
-              <p className="text-[10px] opacity-70 mt-1">
-                The provider exposes logprobs but this specific model did not
-                return any. Common cases: Gemini 2.5 (Pro/Flash/Flash-Lite),
-                gpt-3.5-turbo, and some HF-routed chat models do not return
-                logprobs even though their provider technically supports the
-                flag. Switch to <span className="font-mono">gemini-2.0-flash</span>,
-                <span className="font-mono"> gpt-4o</span> /
-                <span className="font-mono"> gpt-4o-mini</span>, or an
-                OpenRouter <span className="font-mono">openai/*</span> route.
-              </p>
-            </div>
-          ) : (
-            <p className="text-caption text-muted-foreground text-center">
-              No token probability data for Panel {panel}.<br />
-              Logprobs require Gemini, OpenAI, OpenRouter, or Hugging Face models.
-            </p>
-          )}
+                <p className="text-[10px] opacity-70 mt-1">
+                  This replaces the text in the panel with a new one.
+                </p>
+              </>
+            )}
+          </div>
         </div>
       ) : viewMode === "struct" && outputText !== null ? (
         <div className="flex-1 min-h-0">
@@ -586,7 +559,7 @@ interface CompareModeProps {
 
 export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: CompareModeProps) {
   const [prompt, setPrompt] = useState("");
-  const { getSlotLabel, setShowSettings, slots, noMarkdown, isSlotConfigured, autoFetchLogprobs } = useProviderSettings();
+  const { getSlotLabel, setShowSettings, slots, noMarkdown, isSlotConfigured } = useProviderSettings();
 
   // Pre-fill prompt from tutorial card launch
   useEffect(() => {
@@ -638,11 +611,9 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
   const [viewMode, setViewMode] = useState<"diff" | "struct" | "tone" | "probs" | null>(null);
   const [promptCollapsed, setPromptCollapsed] = useState(false);
   const [promptBouncing, setPromptBouncing] = useState(false);
-  const [logprobTokensA, setLogprobTokensA] = useState<TokenLogprob[] | null>(null);
-  const [logprobTokensB, setLogprobTokensB] = useState<TokenLogprob[] | null>(null);
-  const [logprobErrorA, setLogprobErrorA] = useState<string | null>(null);
-  const [logprobErrorB, setLogprobErrorB] = useState<string | null>(null);
-  const [logprobsLoading, setLogprobsLoading] = useState(false);
+  // The Probs view reads the tokens that arrived with the text on screen.
+  const logprobTokensA = (resultA && isPanelOutput(resultA) && resultA.tokens) || null;
+  const logprobTokensB = (resultB && isPanelOutput(resultB) && resultB.tokens) || null;
   const [showLogprobsInfo, setShowLogprobsInfo] = useState(false);
   const [showBridgeKeeper, setShowBridgeKeeper] = useState(false);
   const [lastSentPrompt, setLastSentPrompt] = useState("");
@@ -671,13 +642,6 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
     resultB !== null &&
     isPanelOutput(resultB);
 
-  // App-wide first-class logprobs: when the user has the auto-fetch toggle
-  // on (default), kick off the logprobs request as soon as both panels have
-  // returned and at least one slot is logprobs-capable. Toggling the probs
-  // view button later then never has to re-call the model — the data is
-  // already in `logprobTokensA` / `logprobTokensB`. Single-fire guarded by
-  // the existing `logprobsLoading` flag and by the presence of cached
-  // tokens for whichever side is capable.
   const isLogprobCapableProvider = useCallback((p: string) =>
     p === "google" || p === "openai" || p === "openrouter" ||
     p === "openai-compatible" || p === "huggingface" || p === "ollama", []);
@@ -983,19 +947,10 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
       executedSlots: executedSlots
         ? { A: stripKey(executedSlots.A), B: stripKey(executedSlots.B) }
         : undefined,
-      // Prefer the live Probs-view state, but fall back to the cached
-      // tokens captured during dispatch (Ollama). This way, an Ollama
-      // generation that the user saves without ever opening Probs still
-      // persists its same-call logprobs — when reloaded, Probs opens
-      // instantly with the heatmap of the actually-displayed text.
-      logprobsA: logprobTokensA
-        ?? (resultA && isPanelOutput(resultA) ? resultA.tokens : undefined)
-        ?? undefined,
-      logprobsB: logprobTokensB
-        ?? (resultB && isPanelOutput(resultB) ? resultB.tokens : undefined)
-        ?? undefined,
+      logprobsA: resultA && isPanelOutput(resultA) ? resultA.tokens ?? resultA.unmatchedTokens : undefined,
+      logprobsB: resultB && isPanelOutput(resultB) ? resultB.tokens ?? resultB.unmatchedTokens : undefined,
     };
-  }, [comparisonId, comparisonName, comparisonCreatedAt, prompt, resultA, resultB, annA.annotations, annB.annotations, cpLinks.links, executedSlots, logprobTokensA, logprobTokensB]);
+  }, [comparisonId, comparisonName, comparisonCreatedAt, prompt, resultA, resultB, annA.annotations, annB.annotations, cpLinks.links, executedSlots]);
 
   // ---- actions ----
 
@@ -1008,10 +963,6 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
     setComparisonCreatedAt(null);
     annA.setAllAnnotations([]);
     annB.setAllAnnotations([]);
-    setLogprobTokensA(null);
-    setLogprobTokensB(null);
-    setLogprobErrorA(null);
-    setLogprobErrorB(null);
     setProbsNavIndex(null);
     setProbsSecondIndex(null);
     setLastSentPrompt(effectivePrompt);
@@ -1026,191 +977,35 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
     setPromptBouncing(true);
   };
 
-  const fetchLogprobs = async () => {
-    const effectivePrompt = prompt.trim();
-    if (!effectivePrompt || logprobsLoading) return;
-    setLogprobsLoading(true);
-    setLogprobErrorA(null);
-    setLogprobErrorB(null);
-    // Use the slot configuration that actually produced the displayed
-    // compare text (snapshot taken at dispatch time), not the live slots.
-    // Without this lock, switching models in Settings between submit and
-    // pressing Probs would render Panel A's text from one model and the
-    // probability distribution from a different model — the bug David
-    // hit when toggling Qwen → GPT-4o between submit and probs click.
-    // Falls back to current slots only when no snapshot exists (e.g. a
-    // freshly loaded saved comparison from before this feature shipped).
-    const probSlotA = executedSlots?.A ?? slots.A;
-    const probSlotB = executedSlots?.B ?? slots.B;
-    const probSlotBActive = isSlotConfigured("B") ? probSlotB : null;
-
-    // Cache hit: dispatch may have already captured logprobs alongside
-    // text (Ollama path requests them in the same /v1/chat/completions
-    // call). When the cache is present for the displayed result, render
-    // it directly — no second call, no temperature drift between the
-    // shown text and the heatmap underneath it. The cache only exists
-    // for slots whose generation path supports same-call logprobs;
-    // others still fall through to the on-demand fetch below.
-    const cachedA = resultA && isPanelOutput(resultA) ? resultA.tokens : undefined;
-    const cachedB = resultB && isPanelOutput(resultB) ? resultB.tokens : undefined;
-    if (cachedA || cachedB) {
-      if (cachedA && cachedA.length > 0) {
-        setLogprobTokensA(cachedA);
-        setProbsNavIndex(0);
-      }
-      if (cachedB && cachedB.length > 0) {
-        setLogprobTokensB(cachedB);
-        setProbsNavIndex(prev => prev ?? 0);
-      }
-      // If both displayed panels have cache, we're done.
-      const needA = isSlotConfigured("A") && !cachedA;
-      const needB = isSlotConfigured("B") && !cachedB;
-      if (!needA && !needB) {
-        setLogprobsLoading(false);
-        return;
-      }
-      // Mixed case (one cached, the other not) falls through to the
-      // fetch path below, which will only generate for the missing side.
-    }
-
-    try {
-      // Ollama slots run browser-direct (the server-side route on Vercel
-      // cannot reach the user's local 127.0.0.1:11434). Build the same
-      // {A, B} response shape the server returns so the downstream state
-      // updates below don't have to fork.
-      const isOllama = (s: ProviderSlot | null | undefined) =>
-        typeof s?.provider === "string" &&
-        s.provider.trim().toLowerCase() === "ollama";
-      const aOllama = isOllama(probSlotA);
-      const bOllama = isOllama(probSlotBActive);
-
-      // Track which sides still need work. Cache hits above already
-      // wrote tokens into state; skipping them here prevents a wasted
-      // re-generation (and, for Ollama at temperature > 0, the very
-      // drift between displayed text and heatmap that this whole patch
-      // is meant to eliminate).
-      const needA = !(cachedA && cachedA.length > 0);
-      const needB = probSlotBActive !== null && !(cachedB && cachedB.length > 0);
-
-      const runOllamaSide = async (slot: ProviderSlot) => {
-        const { generateOllamaLogprobs } = await import("@/lib/ai/ollama-browser");
-        const { buildSystemPrompt } = await import("@/lib/ai/system-prompts");
-        const model = slot.customModelId || slot.model;
-        try {
-          const out = await generateOllamaLogprobs({
-            baseUrl: slot.baseUrl,
-            model,
-            prompt: effectivePrompt,
-            systemPrompt: buildSystemPrompt(slot.systemPrompt || undefined, noMarkdown),
-            temperature: slot.temperature,
-            topK: 5,
-            disableThinking: slot.disableThinking,
-          });
-          if (!out.tokens.length) {
-            return {
-              error: `Ollama returned no logprobs for ${model}. Confirm the model is pulled and the Ollama version supports the OpenAI-compat logprobs response.`,
-            };
-          }
-          return { tokens: out.tokens, text: out.text };
-        } catch (err) {
-          return { error: err instanceof Error ? err.message : "Ollama logprobs failed" };
-        }
-      };
-
-      // Fan out: run Ollama side(s) in the browser; if either side is
-      // non-Ollama, run the server route once and merge. Build the
-      // server-side request body to skip Ollama slots — the route can't
-      // reach them anyway, so we don't even ask. When both slots are
-      // Ollama, skip the server route entirely.
-      // Server is only needed for the still-needed non-Ollama side(s).
-      const serverNeeded =
-        (needA && !aOllama) || (needB && !bOllama);
-      const [ollamaA, ollamaB, serverData] = await Promise.all([
-        needA && aOllama ? runOllamaSide(probSlotA) : Promise.resolve(null),
-        needB && bOllama && probSlotBActive ? runOllamaSide(probSlotBActive) : Promise.resolve(null),
-        serverNeeded
-          ? fetch("/api/analyse/logprobs", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                prompt: effectivePrompt,
-                topK: 5,
-                // Send a tombstone slot for Ollama sides we've already handled
-                // browser-direct, so the server route doesn't try them. Using
-                // null for slotB is allowed by the route; for slotA we keep
-                // the real slot when it's not Ollama, otherwise we still need
-                // to send something — we route around this by gating on
-                // serverNeeded above; here we just send the real config.
-                slotA: probSlotA,
-                slotB: needB && !bOllama ? probSlotBActive : null,
-                noMarkdown,
-              }),
-            }).then((r) => r.json())
-          : Promise.resolve({ A: null, B: null }),
-      ]);
-
-      const data: {
-        A: { tokens?: TokenLogprob[]; error?: string } | null;
-        B: { tokens?: TokenLogprob[]; error?: string } | null;
-      } = {
-        // If a side was satisfied by cache above, leave it null here so
-        // the downstream state writes below don't overwrite the already-set
-        // tokens with anything from this fetch path.
-        A: !needA
-          ? null
-          : ((aOllama ? ollamaA : serverData?.A ?? null) as { tokens?: TokenLogprob[]; error?: string } | null),
-        B: !needB
-          ? null
-          : ((bOllama ? ollamaB : serverData?.B ?? null) as { tokens?: TokenLogprob[]; error?: string } | null),
-      };
-      if (data.A?.tokens?.length) {
-        setLogprobTokensA(data.A.tokens);
-        setProbsNavIndex(0);
-      } else if (data.A?.error) {
-        setLogprobTokensA(null);
-        setLogprobErrorA(data.A.error);
-      }
-      if (data.B?.tokens?.length) {
-        setLogprobTokensB(data.B.tokens);
-        setProbsNavIndex(prev => prev ?? 0);
-      } else if (data.B?.error) {
-        setLogprobTokensB(null);
-        setLogprobErrorB(data.B.error);
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Request failed";
-      setLogprobErrorA(msg);
-      setLogprobErrorB(msg);
-    } finally {
-      setLogprobsLoading(false);
-    }
+  // Replace a text that has no token probabilities with a new generation
+  // that asks for them. Annotations are anchored to the old text, so they go.
+  const regeneratePanel = async (panel: "A" | "B") => {
+    if (isLoading) return;
+    const ann = panel === "A" ? annA : annB;
+    const count = ann.annotations.length;
+    if (
+      count > 0 &&
+      !window.confirm(
+        `Generating Panel ${panel} again replaces its text and removes its ${count} annotation${count === 1 ? "" : "s"}. Continue?`
+      )
+    ) return;
+    const ok = await retryPanel(panel, temperatureOverride ?? undefined, true);
+    if (!ok) return;
+    const removed = new Set(ann.annotations.map((a) => a.id));
+    ann.setAllAnnotations([]);
+    cpLinks.setAllLinks(
+      cpLinks.links.filter((l) => !removed.has(l.annotationAId) && !removed.has(l.annotationBId))
+    );
+    // A later save must not overwrite the comparison this text came from.
+    setComparisonId(null);
+    setComparisonCreatedAt(null);
   };
 
-  // Auto-fetch logprobs once both panels have returned, if the user has
-  // the app-wide setting on and at least one active slot supports them.
-  // Single-fire guarded by `logprobsLoading` and by the presence of cached
-  // tokens — won't kick off a redundant call if probs view was opened
-  // manually before this effect ran. Effect runs on the leading edge of
-  // "both panels finished generating".
+  // Put the cursor on the first token whenever a new token list arrives.
   useEffect(() => {
-    if (!autoFetchLogprobs) return;
-    if (loadingA || loadingB || logprobsLoading) return;
-    if (!hasContent) return;
-    // Capability is checked against the slot that produced the displayed
-    // output (executedSlots), not the live slots. Prevents the case where
-    // a Qwen-generated response triggers an auto-fetch on the user's
-    // newly-selected GPT-4o slot — the probs would belong to a different
-    // model than the displayed text.
-    const probSlotA = executedSlots?.A ?? slots.A;
-    const probSlotB = executedSlots?.B ?? slots.B;
-    const aCap = isSlotConfigured("A") && isLogprobCapableProvider(probSlotA.provider);
-    const bCap = isSlotConfigured("B") && isLogprobCapableProvider(probSlotB.provider);
-    if (!aCap && !bCap) return;
-    if (logprobTokensA || logprobTokensB) return;
-    if (logprobErrorA || logprobErrorB) return; // user saw an error; let them choose
-    void fetchLogprobs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingA, loadingB, hasContent]);
+    setProbsNavIndex(logprobTokensA || logprobTokensB ? 0 : null);
+    setProbsSecondIndex(null);
+  }, [logprobTokensA, logprobTokensB]);
 
   // ---- probs export helpers ----
 
@@ -1843,23 +1638,12 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
       setPrompt(comparison.prompt);
       loadState(
         comparison.prompt,
-        outputToPanelResult(comparison.outputA),
-        outputToPanelResult(comparison.outputB)
+        outputToPanelResult(comparison.outputA, comparison.logprobsA),
+        outputToPanelResult(comparison.outputB, comparison.logprobsB)
       );
       annA.setAllAnnotations(comparison.annotationsA);
       annB.setAllAnnotations(comparison.annotationsB);
       cpLinks.setAllLinks(comparison.crossPanelLinks ?? []);
-      // Restore cached logprob tokens so the Probs view opens instantly
-      // with the same heatmap the user saw at save time — no fresh API
-      // call, no risk of fetching against a different model than the
-      // displayed text.
-      setLogprobTokensA(comparison.logprobsA ?? null);
-      setLogprobTokensB(comparison.logprobsB ?? null);
-      setLogprobErrorA(null);
-      setLogprobErrorB(null);
-      // Reset the cursor so the navigation strip lands on the first
-      // token of the restored heatmap.
-      setProbsNavIndex(comparison.logprobsA?.length || comparison.logprobsB?.length ? 0 : null);
       setShowHistory(false);
       setSaveStatus("idle");
     },
@@ -1879,11 +1663,6 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
     // Reset probs-mode state so New doesn't leave the UI stuck showing
     // stale token heatmaps, nav cursors, or overlays from the previous run.
     setViewMode(null);
-    setLogprobTokensA(null);
-    setLogprobTokensB(null);
-    setLogprobErrorA(null);
-    setLogprobErrorB(null);
-    setLogprobsLoading(false);
     setProbsNavIndex(null);
     setProbsSecondIndex(null);
     setProbsChipMode(null);
@@ -2197,12 +1976,8 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
           );
         })}
         {/* Probs view button — first-class logprobs surface. Adds a small
-            status indicator: green dot when logprobs are cached and ready
-            (toggling is instant), spinner when fetching, no dot when not
-            yet fetched. The auto-fetch app setting (default ON) means in
-            normal use the green dot appears as soon as both panels finish,
-            so the button behaves as a pure visual toggle rather than a
-            "summon another model call" affordance. */}
+            green dot when token probabilities came with the text. The button
+            only changes the view and never calls a model. */}
         {(() => {
           const probsActive = viewMode === "probs";
           // Capability reflects the slot that produced the displayed
@@ -2213,7 +1988,7 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
           const probSlotB = executedSlots?.B ?? slots.B;
           const aCapable = isSlotConfigured("A") && isLogprobCapableProvider(probSlotA.provider);
           const bCapable = isSlotConfigured("B") && isLogprobCapableProvider(probSlotB.provider);
-          const anyCapable = aCapable || bCapable;
+          const anyCapable = aCapable || bCapable || !!logprobTokensA || !!logprobTokensB;
           const cached = !!(logprobTokensA || logprobTokensB);
           return (
             <button
@@ -2221,7 +1996,6 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
                 if (!anyCapable) { setShowLogprobsInfo(true); return; }
                 if (probsActive) { setViewMode(null); return; }
                 setViewMode("probs");
-                if (!cached && !logprobsLoading) fetchLogprobs();
               }}
               disabled={!hasContent && anyCapable}
               className={`px-2 py-1 text-caption flex items-center gap-1.5 rounded-sm transition-colors ${
@@ -2234,25 +2008,15 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
               title={
                 !anyCapable
                   ? "Token probabilities require Gemini, OpenAI, OpenRouter or HF — click for details"
-                  : logprobsLoading
-                    ? "Fetching token probabilities…"
-                    : cached
-                      ? "Token probabilities ready (cached). Click to toggle the heatmap on/off."
-                      : autoFetchLogprobs
-                        ? "Token probabilities — will auto-fetch on next submit. Click now to fetch for the current response."
-                        : "Token probability heatmap. Auto-fetch is off in Settings; clicking will fetch on demand."
+                  : cached
+                    ? "Token probabilities for this text. Click to toggle the heatmap."
+                    : "Token probability heatmap"
               }
             >
               <BarChart2 className="w-3.5 h-3.5" />
               <span>{probsActive ? "Probs On" : "Probs"}</span>
-              {/* Status indicator: spinner / ready-dot. Position-aware so
-                  layout doesn't shift when state changes. */}
-              {anyCapable && hasContent && (
-                logprobsLoading ? (
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" aria-label="fetching" />
-                ) : cached ? (
-                  <span className={`inline-block w-1.5 h-1.5 rounded-full ${probsActive ? "bg-white/80" : "bg-emerald-500"}`} aria-label="ready" title="cached and ready" />
-                ) : null
+              {cached && (
+                <span className={`inline-block w-1.5 h-1.5 rounded-full ${probsActive ? "bg-white/80" : "bg-emerald-500"}`} aria-label="ready" />
               )}
             </button>
           );
@@ -2501,13 +2265,10 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
       {/* Dual panels */}
       <div className="flex flex-col md:flex-row flex-1">
         {(() => {
-          // Same slot-snapshot lock as the toolbar probs button: the
-          // panel's "logprobCapable" indicator must reflect the slot that
-          // produced the displayed text, not the live one.
-          const probSlotA = executedSlots?.A ?? slots.A;
-          const probSlotB = executedSlots?.B ?? slots.B;
-          const aCapable = isSlotConfigured("A") && isLogprobCapableProvider(probSlotA.provider);
-          const bCapable = isSlotConfigured("B") && isLogprobCapableProvider(probSlotB.provider);
+          // Generating again uses the current settings, so capability is
+          // read from the live slots.
+          const aCapable = isSlotConfigured("A") && isLogprobCapableProvider(slots.A.provider);
+          const bCapable = isSlotConfigured("B") && isLogprobCapableProvider(slots.B.provider);
           return (
             <>
               <AnnotatedPanelDisplay
@@ -2532,10 +2293,8 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
                 onControlledIndexChange={setProbsNavIndex}
                 secondControlledIndex={probsSecondIndex}
                 onSecondControlledIndexChange={setProbsSecondIndex}
-                logprobsLoading={logprobsLoading}
                 logprobCapable={aCapable}
-                logprobError={logprobErrorA}
-                onRetryLogprobs={fetchLogprobs}
+                onRegenerate={() => void regeneratePanel("A")}
                 onRetryPanel={() => retryPanel("A", temperatureOverride ?? undefined)}
               />
               <div className="hidden md:block w-px bg-border" />
@@ -2562,10 +2321,8 @@ export default function CompareMode({ isDark, onToggleDark, pendingPrompt }: Com
                 onControlledIndexChange={setProbsNavIndex}
                 secondControlledIndex={probsSecondIndex}
                 onSecondControlledIndexChange={setProbsSecondIndex}
-                logprobsLoading={logprobsLoading}
                 logprobCapable={bCapable}
-                logprobError={logprobErrorB}
-                onRetryLogprobs={fetchLogprobs}
+                onRegenerate={() => void regeneratePanel("B")}
                 onRetryPanel={() => retryPanel("B", temperatureOverride ?? undefined)}
               />
             </>
