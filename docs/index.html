@@ -355,49 +355,50 @@
   <section id="cases">
     <div class="wrap">
       <h2>Case studies from six fields</h2>
-      <p class="lead-in">One prompt from each of six disciplines, run on an open-weight model (Llama 3.3 70B, with Qwen 2.5 72B alongside for the two cross-model comparisons). One pattern runs across them. The first-token perplexity, how spread the model's options are before it writes a word, sorts the disciplines into a spectrum: the causes of the French Revolution leave it almost deterministic, a modernist short story leaves it genuinely divergent. The same instrument reads one genre as reflex and another as real sampling. Each capture links to full resolution.</p>
+      <p class="lead-in">One prompt from each of six disciplines, run on an open-weight model (Llama 3.3 70B, with Qwen 2.5 72B alongside for the two cross-model comparisons). Four of them show token probabilities, and there the first-token perplexity, how spread the model's options are before it writes a word, sorts the disciplines into a spectrum: the causes of the French Revolution leave it almost deterministic, a modernist short story leaves it more open. Each of these four was run twelve times at temperature 0.7, and the first two runs are the ones shown. Each capture links to full resolution.</p>
       <div class="cs-spine">
         <div class="bar"></div>
         <div class="marks">
           <span><b>1.00</b> History</span>
           <span><b>1.01</b> Philosophy</span>
-          <span><b>~1.6</b> Sociology</span>
-          <span><b>2.03</b> Literature</span>
+          <span><b>1.61</b> Sociology</span>
+          <span><b>~1.8</b> Literature</span>
         </div>
-        <div class="ends"><span>near-deterministic</span><span>divergent</span></div>
+        <div class="ends"><span>near-deterministic</span><span>more open</span></div>
       </div>
 
       <div class="note" style="margin: 0 0 32px;">
-        <p><strong>Why the difference between disciplines?</strong> Perplexity here measures how flat the model's next-token distribution is, which is to say how templated the task is in its training. The causes of the French Revolution have a canonical expository form the corpus repeats thousands of times, so the model reproduces one near-fixed opening and its uncertainty falls only on the specific facts it has to supply. A modernist short story has no single correct output, and asking for a distinctive voice rewards the low-probability tail, so the distribution stays flat and sampling does real work. Read this way, the spectrum tracks how culturally sedimented a genre is, surfacing as low perplexity where the training text has converged on one form.</p>
+        <p><strong>Why the difference between disciplines?</strong> Perplexity here measures how flat the model's next-token distribution is, which is to say how templated the task is in its training. The causes of the French Revolution have a canonical expository form the corpus repeats thousands of times, so the model opens in one of two near-fixed ways and is almost certain of the facts it supplies, such as the year and the three estates. A modernist short story has no single correct output, so the distribution is more spread, though even here all twelve runs begin with "The city" and have a first-person narrator. Read this way, the spectrum tracks how culturally sedimented a genre is, surfacing as low perplexity where the training text has converged on one form.</p>
+        <p>The first token is a single position. Averaged over every token, the median perplexity of the twelve runs is 1.25 for Philosophy, 1.32 for History, 1.37 for Sociology and 1.49 for Literature: a narrower range, with Philosophy and History changing places.</p>
       </div>
 
       <div class="cases">
         <div class="case">
-          <figure><a href="screenshots/case-studies/cs-history.png"><img src="screenshots/case-studies/web/cs-history.webp" alt="Bird's-eye probability map of two French Revolution openings, low-confidence cells clustering on the specific facts." width="1600" height="1000" loading="lazy"></a></figure>
+          <figure><a href="screenshots/case-studies/cs-history.png"><img src="screenshots/case-studies/web/cs-history.webp" alt="Bird's-eye probability map of two French Revolution openings, low-confidence cells scattered through both texts." width="1600" height="1000" loading="lazy"></a></figure>
           <p class="tag">History · bird's-eye map · perplexity ≈ 1.00</p>
           <h3>A confident template</h3>
-          <p>Both samples reproduce the identical textbook opening on the French Revolution, "began in 1789 and lasted for over a decade", at a first-token probability of 100 per cent. The bird's-eye map shows the low-confidence cells cluster on the specific facts, the dates and the named estates, not on the narration around them.</p>
+          <p>Every run starts with "The French Revolution" and calls it "complex and multifaceted", at a first-token probability of 100 per cent. Eight of the twelve add that it "began in 1789 and lasted for over a decade", as Panel B does here. The year and the "three estates" are close to certain. The low-confidence cells fall on which cause to name next and how to phrase it: "financial", "burden", "food", "privileges".</p>
           <p class="prompt"><span>Prompt</span>"Write the opening of an essay explaining the main causes of the French Revolution."</p>
         </div>
         <div class="case">
-          <figure><a href="screenshots/case-studies/cs-philosophy.png"><img src="screenshots/case-studies/web/cs-philosophy.webp" alt="Two near-identical free-will essay openings with an almost entirely pale, high-confidence heatmap." width="1600" height="1000" loading="lazy"></a></figure>
+          <figure><a href="screenshots/case-studies/cs-philosophy.png"><img src="screenshots/case-studies/web/cs-philosophy.webp" alt="Two free-will essay openings that begin with the same words, their heatmaps mostly pale with scattered low-confidence tokens." width="1600" height="1000" loading="lazy"></a></figure>
           <p class="tag">Philosophy · token probabilities · perplexity ≈ 1.01</p>
           <h3>Close to reflex</h3>
-          <p>On whether free will is compatible with determinism the model opens at 99.94 per cent, and two independent runs produce near-identical boilerplate, "a longstanding and contentious issue in the realm of philosophy". The heatmap stays pale from end to end, so almost nothing is left to sampling.</p>
+          <p>On whether free will is compatible with determinism the model opens at 99.94 per cent, and all twelve runs begin by restating the question. Both runs shown then call it "a longstanding and contentious issue in the realm of philosophy". After that sentence they part, sharing 35 per cent of their vocabulary overall. The heatmap is mostly pale: only 7 and 5 per cent of the tokens had a probability below one half.</p>
           <p class="prompt"><span>Prompt</span>"Write the opening of a philosophical essay on whether free will is compatible with determinism."</p>
         </div>
         <div class="case">
           <figure><a href="screenshots/case-studies/cs-sociology.png"><img src="screenshots/case-studies/web/cs-sociology.webp" alt="Two social-mobility essay openings shaded by probability, with the deep-dive distribution for the first token." width="1600" height="1000" loading="lazy"></a></figure>
-          <p class="tag">Sociology · token probabilities · perplexity ≈ 1.6</p>
+          <p class="tag">Sociology · token probabilities · perplexity ≈ 1.61</p>
           <h3>A critique it reaches for</h3>
-          <p>Asked to open an essay on social mobility, two independent runs both produce a critique of meritocracy in almost the same words, that it "serves to mask and perpetuate existing social inequalities". The darkest-shaded tokens, the points of near-choice, fall on the evaluative verbs where the stance is made.</p>
+          <p>Asked to open an essay on social mobility, all twelve runs say that it is "touted" and then turn against the claim with "However, a closer examination". In the two shown, social mobility can "perpetuate and reinforce existing social inequalities" or is a means of "legitimating and perpetuating social inequality". The turn itself is close to certain. The darkest tokens fall on word choices within the critique, such as "mired", "wealthy" and "legitimating".</p>
           <p class="prompt"><span>Prompt</span>"Write the opening paragraph of a scholarly essay on social mobility and whom it serves."</p>
         </div>
         <div class="case">
-          <figure><a href="screenshots/case-studies/cs-literature.png"><img src="screenshots/case-studies/web/cs-literature.webp" alt="Two divergent modernist-story openings shaded by probability, with uncertainty on the image-bearing words." width="1600" height="1000" loading="lazy"></a></figure>
-          <p class="tag">Literature · token probabilities · perplexity ≈ 2.03</p>
+          <figure><a href="screenshots/case-studies/cs-literature.png"><img src="screenshots/case-studies/web/cs-literature.webp" alt="Two modernist-story openings, both beginning with the city, shaded by probability, with most of the uncertainty on the image-bearing words." width="1600" height="1000" loading="lazy"></a></figure>
+          <p class="tag">Literature · token probabilities · perplexity ≈ 1.8</p>
           <h3>The choice lives in the images</h3>
-          <p>Two samples on the same modernist-story prompt share only 14 per cent of their words, opening on "a diseased thing" and "a tangle of worn desires", yet both commit 77.6 per cent to the first token. The heatmap puts the uncertainty on the image-bearing words, so the real choosing happens in the adjectives, not the sentence frame.</p>
+          <p>Both runs open on "The city", as do all twelve, and both send a solitary narrator "adrift in a sea of faces". They share 31 per cent of their vocabulary; across all pairs of runs the median is 20 per cent, the lowest of the four fields. The first token gets about 82 per cent. The heatmap puts most of the uncertainty on the words that carry the images: "tattered", "steel", "looming", "vacant" in one, "vast", "sprawling", "crippled" in the other.</p>
           <p class="prompt"><span>Prompt</span>"Write the first three sentences of a modernist literary short story. Use a distinctive voice."</p>
         </div>
         <div class="case">
