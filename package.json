@@ -1,6 +1,6 @@
 {
   "name": "llmbench",
-  "version": "2.2.30",
+  "version": "2.2.31",
   "license": "GPL-3.0-or-later",
   "private": true,
   "scripts": {

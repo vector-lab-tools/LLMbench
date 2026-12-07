@@ -17,7 +17,7 @@
 
 **Author:** David M. Berry
 **Institution:** University of Sussex
-**Version:** 2.2.30
+**Version:** 2.2.31
 **Date:** 29 October 2026
 **Licence:** GPL-3.0-or-later
 **Site:** <https://vector-lab-tools.github.io/LLMbench/> · **App:** <https://llm-bench-mu.vercel.app> · **Setup help:** [FAQ](https://vector-lab-tools.github.io/LLMbench/#faq)
@@ -138,7 +138,7 @@ This matters for LLMbench because the tool offers two complementary reading surf
 
 LLMbench treats token probabilities as a **central** data layer rather than a click-to-fetch overlay. Two design decisions follow from this:
 
-- **One generation, text and probabilities together (v2.2.30+).** LLMbench asks for the token probabilities in the same call as the text, for hosted providers as well as Ollama. At any temperature above 0 a second call would return a different text, so the Probs view never makes one. The tokens are checked against the text, and if they do not spell it out they are not shown. A green dot on the **Probs** button means the probabilities for the text on screen are ready. With **Auto-fetch logprobs** switched off in Settings, hosted providers generate the text without them.
+- **One generation, text and probabilities together (v2.2.31+).** LLMbench asks for the token probabilities in the same call as the text, for hosted providers as well as Ollama. At any temperature above 0 a second call would return a different text, so the Probs view never makes one. The tokens are checked against the text, and if they do not spell it out they are not shown. A green dot on the **Probs** button means the probabilities for the text on screen are ready. With **Auto-fetch logprobs** switched off in Settings, hosted providers generate the text without them.
 
 - **Slot-snapshot consistency.** The slot configuration used for a generation is recorded at submit time (`executedSlots`). If you generate with one model and then choose another in Settings, the Probs view still shows the first model's probabilities, because they belong to the text on screen. To probe with a different model, submit again.
 

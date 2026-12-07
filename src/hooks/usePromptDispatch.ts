@@ -22,8 +22,8 @@ export interface PanelOutput {
   /** Why `tokens` is absent, for the Probs view. */
   logprobsNote?: string;
   /**
-   * Tokens from a saved comparison that do not match its text (versions up
-   * to 2.2.29 fetched them in a second generation). Never displayed; kept so
+   * Tokens from a saved comparison that do not match its text (versions
+   * before 2.2.31 fetched them in a second generation). Never displayed; kept so
    * that saving the comparison again does not delete them.
    */
   unmatchedTokens?: TokenLogprob[];

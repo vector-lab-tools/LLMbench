@@ -190,7 +190,7 @@ function outputToPanelResult(
         ? {
             unmatchedTokens: savedTokens,
             logprobsNote:
-              "The token probabilities saved with this comparison do not match its text, so they are not shown. Versions up to 2.2.29 could fetch them from a second generation.",
+              "The token probabilities saved with this comparison do not match its text, so they are not shown. Versions before 2.2.31 could fetch them from a second generation.",
           }
         : { logprobsNote: "This comparison was saved without token probabilities." }),
     ...(output.hiddenChannels && output.hiddenChannels.length > 0
